@@ -16,16 +16,16 @@ export interface ProviderPreset {
 }
 
 export const AGENT_COLORS = [
-  '#10a37f',
-  '#2563eb',
-  '#6366f1',
-  '#d97706',
-  '#ec4899',
-  '#0891b2',
-  '#7c3aed',
-  '#059669',
-  '#dc2626',
-  '#475569'
+  '#f4f4f6',
+  '#a1a1aa',
+  '#d4d4d8',
+  '#71717a',
+  '#e4e4e7',
+  '#52525b',
+  '#fafafa',
+  '#8c8c96',
+  '#cbd5e1',
+  '#94a3b8'
 ];
 
 export const PROVIDER_PRESETS: Record<ProviderPresetId, ProviderPreset> = {
@@ -40,7 +40,7 @@ export const PROVIDER_PRESETS: Record<ProviderPresetId, ProviderPreset> = {
     supportsNativeSearch: true,
     keyHint: 'sk-... (platform.openai.com)',
     keyHintZh: 'sk-...（platform.openai.com）',
-    defaultColor: '#10a37f',
+    defaultColor: '#f4f4f6',
     defaultRoleTitle: '战略分析参谋'
   },
   gemini: {
@@ -54,7 +54,7 @@ export const PROVIDER_PRESETS: Record<ProviderPresetId, ProviderPreset> = {
     supportsNativeSearch: true,
     keyHint: 'AIza... (aistudio.google.com — Free tier available)',
     keyHintZh: 'AIza...（aistudio.google.com，含免费额度）',
-    defaultColor: '#2563eb',
+    defaultColor: '#d4d4d8',
     defaultRoleTitle: '情报调研参谋'
   },
   zhipu: {
@@ -68,7 +68,7 @@ export const PROVIDER_PRESETS: Record<ProviderPresetId, ProviderPreset> = {
     supportsNativeSearch: true,
     keyHint: 'BigModel API Key (open.bigmodel.cn — glm-4.7-flash is free)',
     keyHintZh: '智谱开放平台 Key（open.bigmodel.cn，glm-4.7-flash 免费）',
-    defaultColor: '#6366f1',
+    defaultColor: '#a1a1aa',
     defaultRoleTitle: '首席总判 / 综合军师'
   },
   deepseek: {
@@ -82,7 +82,7 @@ export const PROVIDER_PRESETS: Record<ProviderPresetId, ProviderPreset> = {
     supportsNativeSearch: false,
     keyHint: 'sk-... (platform.deepseek.com)',
     keyHintZh: 'sk-...（platform.deepseek.com）',
-    defaultColor: '#0891b2',
+    defaultColor: '#e4e4e7',
     defaultRoleTitle: '深度推理参谋'
   },
   claude: {
@@ -96,7 +96,7 @@ export const PROVIDER_PRESETS: Record<ProviderPresetId, ProviderPreset> = {
     supportsNativeSearch: false,
     keyHint: 'sk-ant-... (console.anthropic.com)',
     keyHintZh: 'sk-ant-...（console.anthropic.com）',
-    defaultColor: '#d97706',
+    defaultColor: '#cbd5e1',
     defaultRoleTitle: '严谨审校参谋'
   },
   openrouter: {
@@ -115,7 +115,7 @@ export const PROVIDER_PRESETS: Record<ProviderPresetId, ProviderPreset> = {
     supportsNativeSearch: false,
     keyHint: 'sk-or-... (openrouter.ai — one key for 100+ models)',
     keyHintZh: 'sk-or-...（openrouter.ai，一个 Key 调全球主流模型）',
-    defaultColor: '#7c3aed',
+    defaultColor: '#94a3b8',
     defaultRoleTitle: '跨模型参谋'
   },
   ollama: {
@@ -129,7 +129,7 @@ export const PROVIDER_PRESETS: Record<ProviderPresetId, ProviderPreset> = {
     supportsNativeSearch: false,
     keyHint: 'No API key required (enter "ollama" or leave blank)',
     keyHintZh: '本地免 Key（留空或填 ollama 即可）',
-    defaultColor: '#059669',
+    defaultColor: '#71717a',
     defaultRoleTitle: '本地离线参谋'
   },
   custom: {
@@ -143,7 +143,7 @@ export const PROVIDER_PRESETS: Record<ProviderPresetId, ProviderPreset> = {
     supportsNativeSearch: false,
     keyHint: 'Any OpenAI-compatible relay or self-hosted endpoint',
     keyHintZh: '任意 OpenAI 兼容中转站或私有部署接口',
-    defaultColor: '#ec4899',
+    defaultColor: '#a1a1aa',
     defaultRoleTitle: '自定义参谋'
   }
 };

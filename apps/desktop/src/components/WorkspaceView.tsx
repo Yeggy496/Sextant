@@ -258,7 +258,7 @@ export const WorkspaceView: React.FC<WorkspaceViewProps> = ({
         <div className="verdict-header">
           <div>
             <div className="verdict-title">
-              <Scale size={18} color="#4f46e5" />
+              <Scale size={18} />
               <span>
                 {verdict.judgeName} · {verdict.model}
               </span>
@@ -533,7 +533,7 @@ export const WorkspaceView: React.FC<WorkspaceViewProps> = ({
             {/* Follow-up Blocks */}
             {activeSession?.followUps?.map((fu, idx) => (
               <div key={fu.id} className="form-stack" style={{ marginTop: 12 }}>
-                <div className="stage-bar" style={{ background: '#ecfdf5', borderColor: '#a7f3d0', color: '#065f46' }}>
+                <div className="stage-bar stage-bar-followup">
                   <span>
                     💬 {lang === 'en-US' ? `Follow-up #${idx + 1}` : `追问 #${idx + 1}`}：{fu.question}
                   </span>
@@ -645,7 +645,7 @@ export const WorkspaceView: React.FC<WorkspaceViewProps> = ({
           </div>
 
           {activeSession && !running && (
-            <div className="field-hint" style={{ color: 'var(--emerald)', fontWeight: 600 }}>
+            <div className="followup-banner-text">
               💬 {t(lang, 'followUpHint')}
             </div>
           )}

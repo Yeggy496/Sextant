@@ -224,10 +224,7 @@ export const ProvidersView: React.FC<ProvidersViewProps> = ({
                 </div>
 
                 {tr && (
-                  <div
-                    className="field-hint"
-                    style={{ color: tr.ok ? 'var(--emerald)' : 'var(--danger)', fontWeight: 600 }}
-                  >
+                  <div className={`field-hint ${tr.ok ? 'test-result-ok' : 'test-result-err'}`}>
                     {tr.ok ? '✅ ' : '❌ '}
                     {tr.msg}
                   </div>

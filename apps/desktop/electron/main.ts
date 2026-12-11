@@ -50,7 +50,7 @@ function createMainWindow() {
     minHeight: 600,
     title: 'Sextant',
     icon: resolveIconPath(),
-    backgroundColor: '#f5f7fb',
+    backgroundColor: '#0a0a0b',
     webPreferences: {
       preload: path.join(__dirname, 'preload.cjs'),
       contextIsolation: true,
