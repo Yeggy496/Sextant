@@ -1,0 +1,13 @@
+{
+  "name": "@sextant/eval",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "eval": "node ./run-eval.mjs"
+  },
+  "dependencies": {
+    "@sextant/core": "*",
+    "js-yaml": "^4.1.0"
+  }
+}

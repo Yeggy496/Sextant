@@ -1,0 +1,23 @@
+{
+  "name": "sextant",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Sextant — A local-first, open-source multi-AI cooperative platform for Desktop.",
+  "license": "MIT",
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "scripts": {
+    "dev": "npm run dev --workspace=@sextant/desktop",
+    "build:core": "npm run build --workspace=@sextant/core",
+    "build": "npm run build:core && npm run build --workspace=@sextant/desktop",
+    "typecheck": "npm run typecheck --workspace=@sextant/core && npm run typecheck --workspace=@sextant/desktop",
+    "test": "npm run build:core && npm run test --workspace=@sextant/core",
+    "eval": "npm run build:core && npm run eval --workspace=@sextant/eval --",
+    "pack:win": "npm run build && npm run pack:win --workspace=@sextant/desktop"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  }
+}

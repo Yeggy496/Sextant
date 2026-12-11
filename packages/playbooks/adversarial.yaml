@@ -1,0 +1,63 @@
+id: adversarial
+name: 红蓝对抗
+nameEn: Red vs Blue Stress Test
+description: 自动将上桌 AI 分配为蓝方（推进派）与红方（审慎压力测试派），极限压测重大决策
+descriptionEn: Automatically splits advisors into Blue (proponents) and Red (stress-testers) to pressure-test major decisions.
+topology: parallel_broadcast
+defaultRounds: 3
+maxCharsPerTurn: 1800
+hardMaxOutputTokens: 4096
+compressThresholdChars: 9000
+anonymizeJudge: true
+participantPrefix: 辩手
+participantPrefixEn: Debater
+judgeTitle: 对抗压力测试裁决
+judgeTitleEn: Stress Test Verdict
+builtIn: true
+prompts:
+  systemBase: 你正在参与一场高水平的红蓝对抗压力测试。请坚守本场分配给你的立场进行严谨论证，但严禁编造事实、严禁曲解对方原意（禁立稻草人）。每轮严格不超过 3000 字（建议 {{maxChars}} 字左右）。
+  round1: |-
+    {{question}}
+
+    ---
+    【红蓝对抗 · 第 1/{{totalRounds}} 轮（独立立论）】
+    {{stanceInstruction}}
+    请给出你这一立场下最扎实、最不可回避的 3 个核心论据与成立前提。
+  round1FollowUp: |-
+    {{question}}
+
+    ---
+    【红蓝对抗 · 追问第 1/{{totalRounds}} 轮】
+    {{stanceInstruction}}
+    请基于这个新条件展开你的核心论证。
+  middleRound: |-
+    以下是其他辩手在上一轮的完整立论：
+
+    {{peerOutputs}}
+
+    ---
+    【红蓝对抗 · 第 {{round}}/{{totalRounds}} 轮（正面拆招）】
+    {{stanceInstruction}}
+    请正面回应异方最强论点（不回避硬伤、不立稻草人）：指出对方哪些前提最脆弱，同时坦诚承认对方站得住脚的约束。
+  finalRound: |-
+    以下是上一轮各方交锋记录：
+
+    {{peerOutputs}}
+
+    ---
+    【红蓝对抗 · 第 {{round}}/{{totalRounds}} 轮（边界条件定夺）】
+    本轮可跳出纯粹单边立场，客观收口：在什么具体条件下应当选蓝方推进？触发哪条红线时必须选红方否决或止损？
+  judgeSystem: 你是独立对抗裁决官。请客观衡量红蓝双方的论据强度，不偏袒激进也不偏袒保守，给出清晰的拍板结论和明确的条件触发决策树（1600 字以内）。
+  judgeUser: |-
+    【待压测议题】
+    {{question}}
+
+    【红蓝对抗完整记录】
+    {{transcript}}
+
+    ---
+    请输出最终压力测试裁决：
+    ## 🎯 最终裁决建议
+    ## 🔵 蓝方（推进派）最站得住脚的收益与依据
+    ## 🔴 红方（风控派）最致命的警告与隐患
+    ## 🔀 决策触发条件（何时 Go / 何时 No-Go）

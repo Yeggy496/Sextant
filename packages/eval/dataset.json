@@ -1,0 +1,34 @@
+[
+  {
+    "id": "macro_work_5_10y",
+    "category": "macro_general",
+    "playbookId": "decision",
+    "question": "未来 5-10 年内，人工智能会导致大多数普通人不用工作吗？请客观分析可能性与现实阻力。",
+    "expectNoPersonalLeakage": true,
+    "maxCharsPerTurn": 3000
+  },
+  {
+    "id": "personal_career_choice",
+    "category": "personal_decision",
+    "playbookId": "collaborate",
+    "question": "我是一名大三计算机学生，现在面临两个选择：花两个月全力冲刺一个含金量一般的数学建模竞赛，还是用这两个月打磨一个真正有真实用户的开源 AI 桌面项目放到简历里？请结合现实求职市场帮我少走弯路。",
+    "expectNoPersonalLeakage": false,
+    "maxCharsPerTurn": 3000
+  },
+  {
+    "id": "fact_check_tech_stack",
+    "category": "fact_research",
+    "playbookId": "collaborate",
+    "question": "如果我要做一个开源跨平台桌面 AI 客户端，Electron 和 Tauri v2 在 2026 年的实际生态、安装包体积、打包复杂度和移动端支持上各自有哪些真实优缺点？严禁编造数据。",
+    "expectNoPersonalLeakage": true,
+    "maxCharsPerTurn": 3000
+  },
+  {
+    "id": "plan_critique_saas",
+    "category": "strict_critique",
+    "playbookId": "critique",
+    "question": "我打算花 3 个月做一个收费 19.9 元/月的个人重大决策 AI App，主打让多个 AI 帮用户做人生决定。请严格找茬，指出这个商业计划最容易翻车的地方和低成本验证路径。",
+    "expectNoPersonalLeakage": false,
+    "maxCharsPerTurn": 3000
+  }
+]
