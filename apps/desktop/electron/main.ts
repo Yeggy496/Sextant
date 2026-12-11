@@ -35,10 +35,21 @@ let mainWindow: BrowserWindow | null = null;
 let activeAbortController: AbortController | null = null;
 
 function resolveIconPath(): string | undefined {
-  const candidates = [
-    path.join(__dirname, '../assets/icon.png'),
-    path.join(process.resourcesPath || '', 'assets/icon.png')
-  ];
+  const iconFile = process.platform === 'win32' ? 'icon.ico' : 'icon.png';
+  const candidates = app.isPackaged
+    ? [
+        path.join(process.resourcesPath || '', 'assets', iconFile),
+        path.join(process.resourcesPath || '', 'assets', 'icon.png'),
+        path.join(app.getAppPath(), 'assets', iconFile),
+        path.join(__dirname, '../assets', iconFile)
+      ]
+    : [
+        path.join(app.getAppPath(), 'assets', iconFile),
+        path.join(__dirname, '../assets', iconFile),
+        path.join(process.resourcesPath || '', 'assets', iconFile),
+        path.join(app.getAppPath(), 'assets/icon.png'),
+        path.join(__dirname, '../assets/icon.png')
+      ];
   return candidates.find((p) => p && fs.existsSync(p));
 }
 

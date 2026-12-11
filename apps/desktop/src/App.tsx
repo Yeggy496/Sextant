@@ -12,7 +12,6 @@ import type {
 } from '@sextant/core';
 import {
   BookOpen,
-  Compass,
   KeyRound,
   Languages,
   MessageSquare,
@@ -215,9 +214,7 @@ export const App: React.FC = () => {
       <aside className="sidebar">
         <div className="sidebar-header">
           <div className="brand-wrap">
-            <div className="brand-logo">
-              <Compass size={17} />
-            </div>
+            <img src="./icon.png" alt="Sextant" className="brand-logo-img" />
             <div style={{ minWidth: 0 }}>
               <div className="brand-name">Sextant</div>
               <div className="brand-sub">{t(lang, 'appTagline')}</div>

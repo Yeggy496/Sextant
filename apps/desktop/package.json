@@ -1,6 +1,8 @@
 {
   "name": "@sextant/desktop",
   "version": "1.0.0",
+  "description": "Sextant — Multi-AI Cooperative Desktop Platform",
+  "author": "Yeggy496",
   "private": true,
   "main": "dist-electron/main.cjs",
   "scripts": {
@@ -10,7 +12,7 @@
     "start": "npm run build && electron .",
     "build": "vite build && npm run build:electron",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "pack:win": "electron-builder --win --dir"
+    "pack:win": "electron-builder --win --dir && node scripts/stamp-win-exe.mjs"
   },
   "dependencies": {
     "@sextant/core": "*",
@@ -32,6 +34,7 @@
     "electron": "^34.2.0",
     "electron-builder": "^25.1.8",
     "esbuild": "^0.25.0",
+    "resedit": "^1.7.2",
     "typescript": "^5.7.3",
     "vite": "^6.2.0",
     "wait-on": "^8.0.2"
@@ -39,6 +42,10 @@
   "build": {
     "appId": "io.github.yeggy496.sextant",
     "productName": "Sextant",
+    "electronVersion": "34.5.8",
+    "electronDist": "../../node_modules/electron/dist",
+    "npmRebuild": false,
+    "asar": true,
     "directories": {
       "output": "release"
     },
@@ -47,9 +54,16 @@
       "dist-electron/**/*",
       "assets/**/*"
     ],
+    "extraResources": [
+      {
+        "from": "assets",
+        "to": "assets"
+      }
+    ],
     "win": {
-      "target": ["nsis"],
-      "icon": "assets/icon.png"
+      "target": ["dir"],
+      "icon": "assets/icon.ico",
+      "signAndEditExecutable": false
     },
     "mac": {
       "target": ["dmg"],
