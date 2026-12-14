@@ -3,7 +3,7 @@ import { contextBridge, ipcRenderer } from 'electron';
 export interface SextantBridge {
   bootstrap: () => Promise<any>;
   saveProviders: (providers: any[]) => Promise<any>;
-  applyZhiqiaoTemplate: () => Promise<any>;
+  applyOpenLuxTemplate: () => Promise<any>;
   testProvider: (provider: any, modelOverride?: string) => Promise<any>;
   saveAgents: (agents: any[]) => Promise<any>;
   savePlaybooks: (playbooks: any[]) => Promise<any>;
@@ -25,7 +25,7 @@ export interface SextantBridge {
 const api: SextantBridge = {
   bootstrap: () => ipcRenderer.invoke('sextant:bootstrap'),
   saveProviders: (providers) => ipcRenderer.invoke('sextant:saveProviders', providers),
-  applyZhiqiaoTemplate: () => ipcRenderer.invoke('sextant:applyZhiqiaoTemplate'),
+  applyOpenLuxTemplate: () => ipcRenderer.invoke('sextant:applyOpenLuxTemplate'),
   testProvider: (provider, modelOverride) => ipcRenderer.invoke('sextant:testProvider', provider, modelOverride),
   saveAgents: (agents) => ipcRenderer.invoke('sextant:saveAgents', agents),
   savePlaybooks: (playbooks) => ipcRenderer.invoke('sextant:savePlaybooks', playbooks),

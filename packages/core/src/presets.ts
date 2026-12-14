@@ -7,8 +7,8 @@ import type {
   ProviderProtocol
 } from './types.js';
 
-export const USD_TO_CNY_RATE = 6.8;
-export const ZHIQIAO_BASE_URL = 'https://api-jp.zhiqiao.ai/v1';
+export const USD_TO_CNY_RATE = 6.68;
+export const OPENLUX_BASE_URL = 'https://api.openlux.ai/v1';
 
 export interface ProviderPreset {
   id: ProviderPresetId;
@@ -160,29 +160,33 @@ export const PROVIDER_PRESETS: Record<ProviderPresetId, ProviderPreset> = {
 
 /**
  * Rough USD pricing per 1M tokens (input / output) for live cost transparency.
- * Includes discounted Zhiqiao gateway rates (¥6.8 = $1) for 2026 flagship models
- * alongside official direct API estimates. Free tiers evaluate to $0.
+ * Calibrated to OpenLux lowest-group USD rates (¥6.68 = $1) for 2026 flagship models,
+ * alongside official direct API fallback estimates. Free tiers evaluate to $0.
  */
 const MODEL_PRICING_PER_1M: Array<{ match: RegExp; input: number; output: number }> = [
   { match: /glm-4\.7-flash|glm-4\.5-flash|glm-4-flash|:free$/i, input: 0, output: 0 },
-  // Zhiqiao / gateway 2026 flagship models (discounted USD per 1M tokens)
-  { match: /^gpt-6\.1-sol/i, input: 0.052, output: 0.261 },
-  { match: /^gpt-6\.2-sol/i, input: 0.066, output: 0.331 },
-  { match: /^gpt-6-sol/i, input: 0.087, output: 0.435 },
-  { match: /^gpt-6\.2-astra/i, input: 0.408, output: 2.04 },
-  { match: /^gpt-6-astra/i, input: 0.468, output: 2.34 },
-  { match: /^gpt-6\.3-astra/i, input: 0.7, output: 3.5 },
-  { match: /^deepseek-v4\.1-flash/i, input: 0.065, output: 0.22 },
-  { match: /^glm-5\.2/i, input: 0.071, output: 0.23 },
-  { match: /^glm-5\.4/i, input: 0.142, output: 0.447 },
-  { match: /^glm-5\.3/i, input: 0.24, output: 0.754 },
-  { match: /^kimi-k3\.1-pro/i, input: 0.2, output: 1.0 },
-  { match: /^claude-sonnet-5/i, input: 0.7, output: 3.5 },
-  { match: /^claude-opus-5-5/i, input: 0.98, output: 4.9 },
-  { match: /^claude-opus-5$/i, input: 1.75, output: 8.75 },
-  { match: /^gemini-4-hydrogen/i, input: 0.523, output: 2.61 },
-  { match: /^gemini-4-carbon/i, input: 0.84, output: 4.2 },
-  { match: /^gemini-4-argon/i, input: 1.39, output: 6.97 },
+  // OpenLux 2026 flagship models (lowest-group discounted USD per 1M tokens)
+  { match: /^gpt-6\.2-sol/i, input: 0.0735, output: 0.3677 },
+  { match: /^gpt-6\.1-sol/i, input: 0.0735, output: 0.3677 },
+  { match: /^gpt-6\.1-terra/i, input: 0.0368, output: 0.1838 },
+  { match: /^gpt-6\.3-astra/i, input: 0.2942, output: 1.471 },
+  { match: /^gpt-6\.2-astra/i, input: 0.2942, output: 1.471 },
+  { match: /^gpt-6-astra/i, input: 0.3677, output: 1.838 },
+  { match: /^gemini-4-hydrogen/i, input: 0.2154, output: 1.077 },
+  { match: /^gemini-4-neon/i, input: 0.4308, output: 2.154 },
+  { match: /^gemini-4-carbon/i, input: 0.5744, output: 2.872 },
+  { match: /^gemini-4-argon/i, input: 0.5744, output: 2.872 },
+  { match: /^gemini-3\.8-flash/i, input: 0.1985, output: 0.9927 },
+  { match: /^gemini-3\.1-pro/i, input: 0.2872, output: 1.723 },
+  { match: /^gemini-3-flash/i, input: 0.075, output: 0.45 },
+  { match: /^claude-sonnet-5/i, input: 0.1765, output: 0.8824 },
+  { match: /^claude-opus-5-5/i, input: 0.353, output: 1.765 },
+  { match: /^claude-opus-5$/i, input: 0.4412, output: 2.206 },
+  { match: /^deepseek-v4\.1-flash/i, input: 0.09, output: 0.36 },
+  { match: /^deepseek-v4-pro/i, input: 0.396, output: 1.188 },
+  { match: /^glm-5\.3-flash/i, input: 0.045, output: 0.15 },
+  { match: /^glm-5\.4/i, input: 1.05, output: 3.3 },
+  { match: /^kimi-k3\.1-pro/i, input: 0.6, output: 3.0 },
   // Official / legacy fallback estimates
   { match: /glm-4\.7|glm-4-plus/i, input: 0.7, output: 2.0 },
   { match: /deepseek-reasoner|deepseek-r1/i, input: 0.55, output: 2.19 },
@@ -198,7 +202,9 @@ const MODEL_PRICING_PER_1M: Array<{ match: RegExp; input: number; output: number
 
 export function estimateCostUsd(model: string, inputTokens: number, outputTokens: number, presetId?: ProviderPresetId): number {
   if (presetId === 'ollama') return 0;
-  const entry = MODEL_PRICING_PER_1M.find((p) => p.match.test(model || ''));
+  // Strip OpenLux smart-routing suffixes like :price, :stable, :speed before price lookup
+  const normalizedModel = (model || '').replace(/:(price|floor|speed|nitro|stable|success_rate)$/i, '');
+  const entry = MODEL_PRICING_PER_1M.find((p) => p.match.test(normalizedModel));
   if (!entry) return 0;
   return (inputTokens * entry.input + outputTokens * entry.output) / 1_000_000;
 }
@@ -252,7 +258,7 @@ export function createAutoAgentForProvider(provider: ProviderAccount, index = 0)
   };
 }
 
-export interface ZhiqiaoStarterBundle {
+export interface DualTierStarterBundle {
   providers: ProviderAccount[];
   agents: AgentMember[];
   tierPresets: CouncilTierPreset[];
@@ -260,50 +266,60 @@ export interface ZhiqiaoStarterBundle {
 }
 
 /**
- * Pre-wired dual-tier decision architecture backed by 3 Zhiqiao (zhiqiao.ai) group keys:
- * - Standard Mode (~¥0.2/run): GPT-6.2 Sol + DeepSeek V4.1 (3R) -> Claude Sonnet 5.5 Judge
- * - Major Decision Mode (~¥0.5/run): GPT-6.2 Astra + DeepSeek V4.1 + GLM-5.4 (3R) -> Claude Opus 5.5 Judge
+ * Pre-wired dual-tier decision architecture backed by OpenLux (openlux.ai, $1 min top-up):
+ * - Standard Mode (~¥0.2/run): GPT-6.2 Sol + Gemini 4 Hydrogen (3R) -> Claude Sonnet 5.5 Judge
+ * - Major Decision Mode (~¥0.5/run): GPT-6.3 Astra + Gemini 4 Carbon (3R) -> Claude Opus 5.5 Judge
  */
-export function createZhiqiaoStarterBundle(): ZhiqiaoStarterBundle {
+export function createOpenLuxStarterBundle(): DualTierStarterBundle {
   const providers: ProviderAccount[] = [
     {
-      id: 'provider_zhiqiao_openai',
-      name: '智桥 · OpenAI 分组',
+      id: 'provider_openlux_gpt',
+      name: 'OpenLux · OpenAI (Codex-Gpt-1)',
       presetId: 'openai',
       protocol: 'openai-compatible',
-      baseUrl: ZHIQIAO_BASE_URL,
+      baseUrl: OPENLUX_BASE_URL,
       apiKey: '',
       defaultModel: 'gpt-6.2-sol',
-      availableModels: ['gpt-6.2-sol', 'gpt-6.1-sol', 'gpt-6.2-astra', 'gpt-6.3-astra', 'gpt-6-astra', 'gpt-6-sol'],
+      availableModels: ['gpt-6.2-sol', 'gpt-6.3-astra', 'gpt-6.2-astra', 'gpt-6.1-sol', 'gpt-6-astra'],
       supportsNativeSearch: false,
       enabled: true,
-      groupHint: 'zhiqiao.ai/keys 选「OpenAI」分组建 Key（同时驱动 ¥0.2 档 GPT-6.2 Sol 与 ¥0.5 档 GPT-6.2 Astra）'
+      groupHint:
+        '在 openlux.ai 建 Key 时分组选「Codex-Gpt-1」（备选 Codex-Gpt-2）防跳贵线路；驱动 ¥0.2 档 GPT-6.2 Sol 与 ¥0.5 档 GPT-6.3 Astra'
     },
     {
-      id: 'provider_zhiqiao_deepseek',
-      name: '智桥 · DeepSeek 分组',
-      presetId: 'deepseek',
-      protocol: 'openai-compatible',
-      baseUrl: ZHIQIAO_BASE_URL,
-      apiKey: '',
-      defaultModel: 'deepseek-v4.1-flash',
-      availableModels: ['deepseek-v4.1-flash'],
-      supportsNativeSearch: false,
-      enabled: true,
-      groupHint: 'zhiqiao.ai/keys 选「DeepSeek」分组建 Key（驱动双档通用的 DeepSeek V4.1）'
-    },
-    {
-      id: 'provider_zhiqiao_default',
-      name: '智桥 · default 分组 (Claude + GLM)',
+      id: 'provider_openlux_gemini',
+      name: 'OpenLux · Google (Discounted-Gemini-2)',
       presetId: 'custom',
       protocol: 'openai-compatible',
-      baseUrl: ZHIQIAO_BASE_URL,
+      baseUrl: OPENLUX_BASE_URL,
       apiKey: '',
-      defaultModel: 'claude-sonnet-5-5',
-      availableModels: ['claude-sonnet-5-5', 'claude-opus-5-5', 'glm-5.4', 'glm-5.3', 'glm-5.2'],
+      defaultModel: 'gemini-4-hydrogen',
+      availableModels: [
+        'gemini-4-hydrogen',
+        'gemini-4-carbon',
+        'gemini-4-neon',
+        'gemini-3.8-flash',
+        'gemini-3.1-pro-preview',
+        'gemini-3-flash-preview'
+      ],
       supportsNativeSearch: false,
       enabled: true,
-      groupHint: 'zhiqiao.ai/keys 选「default」分组建 Key（1 个 Key 同时管 Claude Sonnet/Opus 5.5 总判与 GLM-5.4）'
+      groupHint:
+        '在 openlux.ai 建 Key 时分组选「Discounted-Gemini-2」（备选 Anti-Gemini-2 / Aistudio-Gemini-1）；驱动 ¥0.2 档 Gemini 4 Hydrogen 与 ¥0.5 档 Gemini 4 Carbon'
+    },
+    {
+      id: 'provider_openlux_claude',
+      name: 'OpenLux · Claude (Kiro-Claude-1)',
+      presetId: 'custom',
+      protocol: 'openai-compatible',
+      baseUrl: OPENLUX_BASE_URL,
+      apiKey: '',
+      defaultModel: 'claude-sonnet-5-5',
+      availableModels: ['claude-sonnet-5-5', 'claude-opus-5-5', 'claude-sonnet-5', 'claude-opus-5'],
+      supportsNativeSearch: false,
+      enabled: true,
+      groupHint:
+        '在 openlux.ai 建 Key 时分组选「Kiro-Claude-1」（求更稳可选 Claude-Code-1）；驱动 ¥0.2 档 Sonnet 5.5 与 ¥0.5 档 Opus 5.5 独立大法官'
     }
   ];
 
@@ -311,7 +327,7 @@ export function createZhiqiaoStarterBundle(): ZhiqiaoStarterBundle {
     {
       id: 'agent_tier_gpt_sol',
       name: 'GPT-6.2 Sol',
-      providerId: 'provider_zhiqiao_openai',
+      providerId: 'provider_openlux_gpt',
       model: 'gpt-6.2-sol',
       color: '#f4f4f6',
       roleTitle: '¥0.2 档主力 · 结构拆解与执行',
@@ -322,48 +338,22 @@ export function createZhiqiaoStarterBundle(): ZhiqiaoStarterBundle {
       enableWebSearch: true
     },
     {
-      id: 'agent_tier_deepseek',
-      name: 'DeepSeek V4.1',
-      providerId: 'provider_zhiqiao_deepseek',
-      model: 'deepseek-v4.1-flash',
+      id: 'agent_tier_gemini_h',
+      name: 'Gemini 4 Hydrogen',
+      providerId: 'provider_openlux_gemini',
+      model: 'gemini-4-hydrogen',
       color: '#d4d4d8',
-      roleTitle: '双档通用 · 深度推演与挑刺',
+      roleTitle: '¥0.2 档主力 · 发散调研与全局视角',
       systemPersona:
-        '擅长第一性原理推演与压力测试，重点挖出隐含前提、长期风险与反直觉盲区。',
-      temperature: 0.4,
-      maxOutputTokens: 4096,
-      enableWebSearch: true
-    },
-    {
-      id: 'agent_tier_glm54',
-      name: 'GLM-5.4 旗舰',
-      providerId: 'provider_zhiqiao_default',
-      model: 'glm-5.4',
-      color: '#a1a1aa',
-      roleTitle: '¥0.5 档参谋 · 本土语境与综合',
-      systemPersona:
-        '熟悉中文现实语境、国内行业生态与实操约束，擅长补充本土化细节与折中可行方案。',
-      temperature: 0.4,
-      maxOutputTokens: 4096,
-      enableWebSearch: true
-    },
-    {
-      id: 'agent_tier_gpt_astra',
-      name: 'GPT-6.2 Astra',
-      providerId: 'provider_zhiqiao_openai',
-      model: 'gpt-6.2-astra',
-      color: '#ffffff',
-      roleTitle: '¥0.5 档顶配 · 战略研判旗舰',
-      systemPersona:
-        '顶配战略参谋，专攻高复杂度跨学科分析、长期局势推演与高价值决策的利弊定夺。',
-      temperature: 0.35,
+        '擅长跨领域发散调研、收集多维背景线索与替代选项，专门发现常规思路之外的机会与隐患。',
+      temperature: 0.45,
       maxOutputTokens: 4096,
       enableWebSearch: true
     },
     {
       id: 'agent_tier_claude_sonnet',
       name: 'Claude Sonnet 5.5',
-      providerId: 'provider_zhiqiao_default',
+      providerId: 'provider_openlux_claude',
       model: 'claude-sonnet-5-5',
       color: '#cbd5e1',
       roleTitle: '¥0.2 档大法官 · 独立审校总判',
@@ -374,14 +364,40 @@ export function createZhiqiaoStarterBundle(): ZhiqiaoStarterBundle {
       enableWebSearch: false
     },
     {
+      id: 'agent_tier_gpt_astra',
+      name: 'GPT-6.3 Astra',
+      providerId: 'provider_openlux_gpt',
+      model: 'gpt-6.3-astra',
+      color: '#ffffff',
+      roleTitle: '¥0.5 档顶配 · 战略研判旗舰',
+      systemPersona:
+        'OpenAI 顶配战略旗舰，专攻高复杂度跨学科推演、长期收益风险评估与严密行动规划。',
+      temperature: 0.35,
+      maxOutputTokens: 4096,
+      enableWebSearch: true
+    },
+    {
+      id: 'agent_tier_gemini_carbon',
+      name: 'Gemini 4 Carbon',
+      providerId: 'provider_openlux_gemini',
+      model: 'gemini-4-carbon',
+      color: '#a1a1aa',
+      roleTitle: '¥0.5 档顶配 · 深度推理与长程视角',
+      systemPersona:
+        'Google 顶配旗舰模型，擅长长程推演、深挖隐性变量与极端场景压力测试，与 GPT 形成强互补。',
+      temperature: 0.4,
+      maxOutputTokens: 4096,
+      enableWebSearch: true
+    },
+    {
       id: 'agent_tier_claude_opus',
       name: 'Claude Opus 5.5',
-      providerId: 'provider_zhiqiao_default',
+      providerId: 'provider_openlux_claude',
       model: 'claude-opus-5-5',
       color: '#e4e4e7',
       roleTitle: '¥0.5 档大法官 · 终极拍板总判',
       systemPersona:
-        '顶配独立终审大法官，专攻重大人生与商业抉择的深层逻辑验真、风险底线核查与一锤定音。',
+        'Anthropic 顶配独立终审大法官，专攻重大人生与商业抉择的深层逻辑验真、风险底线核查与一锤定音。',
       temperature: 0.2,
       maxOutputTokens: 4096,
       enableWebSearch: false
@@ -395,9 +411,9 @@ export function createZhiqiaoStarterBundle(): ZhiqiaoStarterBundle {
       nameEn: 'Standard',
       priceBadge: '≈ ¥0.2 / 次',
       priceBadgeEn: '~¥0.2 / run',
-      tagline: 'GPT-6.2 Sol + DeepSeek 3 轮协同，独立 Claude Sonnet 5.5 拍板',
-      taglineEn: 'GPT-6.2 Sol + DeepSeek (3R) with independent Claude Sonnet 5.5 judge',
-      participantIds: ['agent_tier_gpt_sol', 'agent_tier_deepseek'],
+      tagline: 'GPT-6.2 Sol + Gemini 4 Hydrogen 3 轮协同，独立 Claude Sonnet 5.5 拍板',
+      taglineEn: 'GPT-6.2 Sol + Gemini 4 Hydrogen (3R) with independent Claude Sonnet 5.5 judge',
+      participantIds: ['agent_tier_gpt_sol', 'agent_tier_gemini_h'],
       judgeAgentId: 'agent_tier_claude_sonnet',
       rounds: 3,
       playbookId: 'collaborate'
@@ -408,9 +424,9 @@ export function createZhiqiaoStarterBundle(): ZhiqiaoStarterBundle {
       nameEn: 'Major Decision',
       priceBadge: '≈ ¥0.5 / 次',
       priceBadgeEn: '~¥0.5 / run',
-      tagline: 'GPT-6.2 旗舰 + DeepSeek + GLM-5.4 三方 3 轮深聊，顶配 Claude Opus 5.5 终审',
-      taglineEn: 'GPT-6.2 Astra + DeepSeek + GLM-5.4 (3R) with flagship Claude Opus 5.5 judge',
-      participantIds: ['agent_tier_gpt_astra', 'agent_tier_deepseek', 'agent_tier_glm54'],
+      tagline: '顶配 GPT-6.3 Astra + Gemini 4 Carbon 3 轮深聊，独立 Claude Opus 5.5 终审',
+      taglineEn: 'Flagship GPT-6.3 Astra + Gemini 4 Carbon (3R) with Claude Opus 5.5 judge',
+      participantIds: ['agent_tier_gpt_astra', 'agent_tier_gemini_carbon'],
       judgeAgentId: 'agent_tier_claude_opus',
       rounds: 3,
       playbookId: 'collaborate'

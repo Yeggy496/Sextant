@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   USD_TO_CNY_RATE,
-  createZhiqiaoStarterBundle,
+  createOpenLuxStarterBundle,
   type AgentMember,
   type AppSettings,
   type AttachmentItem,
@@ -117,7 +117,7 @@ export const WorkspaceView: React.FC<WorkspaceViewProps> = ({
     if (settings.tierPresets && settings.tierPresets.length > 0) {
       return settings.tierPresets;
     }
-    return createZhiqiaoStarterBundle().tierPresets;
+    return createOpenLuxStarterBundle().tierPresets;
   }, [settings.tierPresets]);
 
   const isAgentReady = (a: AgentMember) => {
@@ -621,8 +621,8 @@ export const WorkspaceView: React.FC<WorkspaceViewProps> = ({
               <div className="welcome-alert">
                 <span>
                   {lang === 'en-US'
-                    ? `Current tier needs API key(s) for: ${missingProviderNames.join(', ')}. Paste your keys once to unlock both ¥0.2 & ¥0.5 modes.`
-                    : `当前档位尚需填入 API Key：${missingProviderNames.join('、')}。在设置页粘贴智桥 3 个分组 Key 后即可直接开跑。`}
+                    ? `Current tier needs API key(s) for: ${missingProviderNames.join(', ')}. Paste your OpenLux keys once to unlock both ¥0.2 & ¥0.5 modes.`
+                    : `当前档位尚需填入 API Key：${missingProviderNames.join('、')}。在设置页粘贴 OpenLux 的 3 个低价分组 Key 后即可直接开跑。`}
                 </span>
                 <button className="btn btn-sm btn-primary" onClick={onOpenProviders}>
                   <KeyRound size={12} /> {t(lang, 'goConfigureApi')}

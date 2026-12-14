@@ -14,7 +14,7 @@ interface ProvidersViewProps {
   settings: AppSettings;
   onSaveProviders: (next: ProviderAccount[]) => Promise<void>;
   onSaveSettings: (next: AppSettings) => Promise<void>;
-  onApplyZhiqiaoTemplate: () => Promise<void>;
+  onApplyOpenLuxTemplate: () => Promise<void>;
   onToast: (msg: string) => void;
 }
 
@@ -24,7 +24,7 @@ export const ProvidersView: React.FC<ProvidersViewProps> = ({
   settings,
   onSaveProviders,
   onSaveSettings,
-  onApplyZhiqiaoTemplate,
+  onApplyOpenLuxTemplate,
   onToast
 }) => {
   const [drafts, setDrafts] = useState<ProviderAccount[]>(providers);
@@ -129,40 +129,40 @@ export const ProvidersView: React.FC<ProvidersViewProps> = ({
                 <Layers size={15} />
                 <strong>
                   {lang === 'en-US'
-                    ? '¥0.2 / ¥0.5 Dual-Tier Quick Setup (Zhiqiao zhiqiao.ai)'
-                    : '¥0.2 标准档 / ¥0.5 重大决策档 · 智桥 API 接入清单'}
+                    ? '¥0.2 / ¥0.5 Dual-Tier Quick Setup (OpenLux · openlux.ai)'
+                    : '¥0.2 标准档 / ¥0.5 重大决策档 · OpenLux 三巨头 API 接入清单'}
                 </strong>
               </div>
               <div className="field-hint" style={{ marginTop: 4 }}>
                 {lang === 'en-US'
-                  ? 'Base URL (api-jp.zhiqiao.ai/v1) and all 6 advisors are pre-wired. Just create 3 group keys on zhiqiao.ai/keys (OpenAI, DeepSeek, default) and paste them below.'
-                  : '接口地址（api-jp.zhiqiao.ai/v1）与双档 6 位参谋已全部预配好！只需去 zhiqiao.ai/keys 按以下 3 个分组各建 1 个 Key，粘贴到下方卡片并点「保存配置」即可直接开用。'}
+                  ? 'Base URL (api.openlux.ai/v1) and all 6 GPT+Gemini+Claude advisors are pre-wired. Create 3 locked low-cost group keys on openlux.ai ($1 min top-up) and paste them below.'
+                  : '接口地址（api.openlux.ai/v1）与 GPT + Gemini + Claude 双档 6 位参谋已全部预配好！在 openlux.ai 充 $1（约 ¥6.7）起即可试水，建议按下方 3 个低价分组各建 1 个 Key 防止跳贵线路（若建了默认 price 路由单 Key 也可 3 张卡片贴同一个 Key）。'}
               </div>
             </div>
             <button
               type="button"
               className="btn btn-sm btn-secondary"
-              onClick={onApplyZhiqiaoTemplate}
+              onClick={onApplyOpenLuxTemplate}
             >
-              <Layers size={12} /> {t(lang, 'applyZhiqiaoBtn')}
+              <Layers size={12} /> {t(lang, 'applyPresetBtn')}
             </button>
           </div>
           <div className="setup-slot-pills">
             {[
               {
-                id: 'provider_zhiqiao_openai',
-                label: '1. OpenAI 分组 Key',
-                models: 'GPT-6.2 Sol (¥0.2) + GPT-6.2 Astra (¥0.5)'
+                id: 'provider_openlux_gpt',
+                label: '1. Codex-Gpt-1 分组 Key',
+                models: 'GPT-6.2 Sol (¥0.2) + GPT-6.3 Astra (¥0.5)'
               },
               {
-                id: 'provider_zhiqiao_deepseek',
-                label: '2. DeepSeek 分组 Key',
-                models: 'DeepSeek V4.1 (双档通用)'
+                id: 'provider_openlux_gemini',
+                label: '2. Discounted-Gemini-2 分组 Key',
+                models: 'Gemini 4 Hydrogen (¥0.2) + Gemini 4 Carbon (¥0.5)'
               },
               {
-                id: 'provider_zhiqiao_default',
-                label: '3. default 分组 Key',
-                models: 'Claude Sonnet/Opus 5.5 总判 + GLM-5.4'
+                id: 'provider_openlux_claude',
+                label: '3. Kiro-Claude-1 分组 Key',
+                models: 'Claude Sonnet 5.5 (¥0.2总判) + Opus 5.5 (¥0.5总判)'
               }
             ].map((slot) => {
               const found = drafts.find((d) => d.id === slot.id);

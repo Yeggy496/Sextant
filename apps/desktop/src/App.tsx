@@ -120,15 +120,15 @@ export const App: React.FC = () => {
     setAgents(res.agents);
   };
 
-  const handleApplyZhiqiaoTemplate = async () => {
-    const res = await window.sextant.applyZhiqiaoTemplate();
+  const handleApplyOpenLuxTemplate = async () => {
+    const res = await window.sextant.applyOpenLuxTemplate();
     if (res?.providers) setProviders(res.providers);
     if (res?.agents) setAgents(res.agents);
     if (res?.settings) setSettings(res.settings);
     showToast(
       lang === 'en-US'
-        ? 'Loaded ¥0.2 / ¥0.5 dual-tier framework (existing keys preserved)'
-        : '已载入 ¥0.2 / ¥0.5 双档智桥框架（已填 Key 已自动保留）'
+        ? 'Loaded OpenLux ¥0.2 / ¥0.5 dual-tier preset (existing keys preserved)'
+        : '已载入 OpenLux ¥0.2 / ¥0.5 三巨头双档框架（已填 Key 已自动保留）'
     );
   };
 
@@ -382,7 +382,7 @@ export const App: React.FC = () => {
             settings={settings}
             onSaveProviders={handleSaveProviders}
             onSaveSettings={(next) => handleUpdateSettings(next)}
-            onApplyZhiqiaoTemplate={handleApplyZhiqiaoTemplate}
+            onApplyOpenLuxTemplate={handleApplyOpenLuxTemplate}
             onToast={showToast}
           />
         )}

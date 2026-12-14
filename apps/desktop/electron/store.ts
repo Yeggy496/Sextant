@@ -4,7 +4,7 @@ import path from 'node:path';
 import {
   BUILTIN_PLAYBOOKS,
   createAutoAgentForProvider,
-  createZhiqiaoStarterBundle,
+  createOpenLuxStarterBundle,
   type AgentMember,
   type AppSettings,
   type Playbook,
@@ -77,7 +77,15 @@ function writeJsonFile(filename: string, data: unknown): void {
 }
 
 function isEmptyLegacyStarterProviders(list: ProviderAccount[]): boolean {
-  const legacyIds = new Set(['provider_openai', 'provider_gemini', 'provider_zhipu', 'provider_deepseek']);
+  const legacyIds = new Set([
+    'provider_openai',
+    'provider_gemini',
+    'provider_zhipu',
+    'provider_deepseek',
+    'provider_zhiqiao_openai',
+    'provider_zhiqiao_deepseek',
+    'provider_zhiqiao_default'
+  ]);
   const allLegacy = list.length > 0 && list.every((p) => legacyIds.has(p.id));
   const anyKeyConfigured = list.some((p) => decryptSecret(p.apiKey || '').trim().length > 0);
   return allLegacy && !anyKeyConfigured;
@@ -86,7 +94,7 @@ function isEmptyLegacyStarterProviders(list: ProviderAccount[]): boolean {
 export function loadProviders(): ProviderAccount[] {
   const saved = readJsonFile<ProviderAccount[] | null>('providers.json', null);
   if (!saved || saved.length === 0 || isEmptyLegacyStarterProviders(saved)) {
-    const bundle = createZhiqiaoStarterBundle();
+    const bundle = createOpenLuxStarterBundle();
     saveProviders(bundle.providers);
     saveAgents(bundle.agents);
     return bundle.providers;
@@ -109,24 +117,24 @@ export function saveProviders(providers: ProviderAccount[]): ProviderAccount[] {
 export function loadAgents(providers: ProviderAccount[]): AgentMember[] {
   const saved = readJsonFile<AgentMember[] | null>('agents.json', null);
   if (saved && saved.length > 0) return saved;
-  const hasZhiqiao = providers.some((p) => p.id === 'provider_zhiqiao_openai');
-  const initial = hasZhiqiao
-    ? createZhiqiaoStarterBundle().agents
+  const hasOpenLux = providers.some((p) => p.id === 'provider_openlux_gpt');
+  const initial = hasOpenLux
+    ? createOpenLuxStarterBundle().agents
     : providers.map((p, idx) => createAutoAgentForProvider(p, idx));
   writeJsonFile('agents.json', initial);
   return initial;
 }
 
 /**
- * Installs or restores the pre-wired 3-key Zhiqiao + 6-advisor + ¥0.2 / ¥0.5 dual-tier framework,
- * preserving any API keys the user has already entered in matching slots.
+ * Installs or restores the pre-wired 3-key OpenLux (GPT + Gemini + Claude) + 6-advisor
+ * + ¥0.2 / ¥0.5 dual-tier framework, preserving any API keys already entered in matching slots.
  */
-export function applyZhiqiaoTierTemplate(): {
+export function applyOpenLuxTierTemplate(): {
   providers: ProviderAccount[];
   agents: AgentMember[];
   settings: AppSettings;
 } {
-  const bundle = createZhiqiaoStarterBundle();
+  const bundle = createOpenLuxStarterBundle();
   const existingProviders = loadProviders();
   const existingById = new Map(existingProviders.map((p) => [p.id, p]));
 
@@ -220,7 +228,7 @@ export function savePlaybooks(playbooks: Playbook[]): Playbook[] {
 }
 
 export function loadSettings(agents: AgentMember[]): AppSettings {
-  const bundle = createZhiqiaoStarterBundle();
+  const bundle = createOpenLuxStarterBundle();
   const agentIdSet = new Set(agents.map((a) => a.id));
   const standardTier = bundle.tierPresets[0];
   const hasTierAgents = standardTier.participantIds.every((id) => agentIdSet.has(id));
@@ -260,6 +268,12 @@ export function loadSettings(agents: AgentMember[]): AppSettings {
       ? saved.selectedJudgeAgentId
       : null;
 
+  // Validate saved tierPresets against currently available agents; if they point to stale/legacy IDs, refresh to OpenLux presets
+  const savedPresetsValid =
+    Array.isArray(saved.tierPresets) &&
+    saved.tierPresets.length > 0 &&
+    saved.tierPresets.every((tp) => tp.participantIds.every((id) => agentIdSet.has(id)));
+
   return {
     ...defaults,
     ...saved,
@@ -269,8 +283,7 @@ export function loadSettings(agents: AgentMember[]): AppSettings {
       saved.selectedJudgeAgentId === null
         ? null
         : validSavedJudge || defaults.selectedJudgeAgentId,
-    tierPresets:
-      saved.tierPresets && saved.tierPresets.length > 0 ? saved.tierPresets : defaults.tierPresets,
+    tierPresets: savedPresetsValid ? saved.tierPresets : defaults.tierPresets,
     activeModeId: saved.activeModeId || defaults.activeModeId,
     searchConfig: {
       ...defaults.searchConfig,
