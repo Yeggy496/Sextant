@@ -16,6 +16,7 @@ import {
 } from '@sextant/core';
 import { parseBufferToAttachment, parseFilePathToAttachment } from './parsers.js';
 import {
+  applyZhiqiaoTierTemplate,
   deleteSessionById,
   listSessionSummaries,
   loadAgents,
@@ -133,6 +134,10 @@ function registerIpcHandlers() {
     const savedProviders = saveProviders(providers);
     const agents = syncAutoAgentsWithProviders(savedProviders, loadAgents(savedProviders));
     return { providers: savedProviders, agents };
+  });
+
+  ipcMain.handle('sextant:applyZhiqiaoTemplate', () => {
+    return applyZhiqiaoTierTemplate();
   });
 
   ipcMain.handle('sextant:testProvider', async (_evt, provider: ProviderAccount, modelOverride?: string) => {

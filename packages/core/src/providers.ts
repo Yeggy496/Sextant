@@ -324,8 +324,14 @@ async function streamOpenAICompatible(params: StreamCallParams): Promise<StreamC
       if (!delta) return;
 
       let changed = false;
-      if (typeof delta.reasoning_content === 'string' && delta.reasoning_content.length > 0) {
-        reasoning += delta.reasoning_content;
+      const reasoningChunk =
+        typeof delta.reasoning_content === 'string' && delta.reasoning_content.length > 0
+          ? delta.reasoning_content
+          : typeof delta.reasoning === 'string' && delta.reasoning.length > 0
+            ? delta.reasoning
+            : '';
+      if (reasoningChunk) {
+        reasoning += reasoningChunk;
         changed = true;
       }
       if (typeof delta.content === 'string' && delta.content.length > 0) {
@@ -689,13 +695,13 @@ export async function testProviderConnection(
       provider,
       model: modelOverride || provider.defaultModel,
       messages: [{ role: 'user', content: 'Please reply with exactly two characters: OK' }],
-      maxOutputTokens: 64,
+      maxOutputTokens: 256,
       temperature: 0,
       enableWebSearch: false
     });
     return {
       ok: true,
-      reply: (res.content || 'OK').trim().slice(0, 40),
+      reply: (res.content || res.reasoning || 'OK').trim().slice(0, 40),
       latencyMs: Date.now() - start
     };
   } catch (err) {

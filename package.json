@@ -12,7 +12,7 @@
     "dev": "npm run dev --workspace=@sextant/desktop",
     "build:core": "npm run build --workspace=@sextant/core",
     "build": "npm run build:core && npm run build --workspace=@sextant/desktop",
-    "typecheck": "npm run typecheck --workspace=@sextant/core && npm run typecheck --workspace=@sextant/desktop",
+    "typecheck": "npm run build:core && npm run typecheck --workspace=@sextant/core && npm run typecheck --workspace=@sextant/desktop",
     "test": "npm run build:core && npm run test --workspace=@sextant/core",
     "eval": "npm run build:core && npm run eval --workspace=@sextant/eval --",
     "pack:win": "npm run build && npm run pack:win --workspace=@sextant/desktop"

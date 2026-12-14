@@ -1,11 +1,11 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   PROVIDER_PRESETS,
   type AppSettings,
   type ProviderAccount,
   type ProviderPresetId
 } from '@sextant/core';
-import { CheckCircle2, Eye, EyeOff, Globe, Plus, Trash2, Wifi } from 'lucide-react';
+import { CheckCircle2, Eye, EyeOff, Globe, Layers, Plus, Trash2, Wifi } from 'lucide-react';
 import { t, type Lang } from '../i18n.js';
 
 interface ProvidersViewProps {
@@ -14,6 +14,7 @@ interface ProvidersViewProps {
   settings: AppSettings;
   onSaveProviders: (next: ProviderAccount[]) => Promise<void>;
   onSaveSettings: (next: AppSettings) => Promise<void>;
+  onApplyZhiqiaoTemplate: () => Promise<void>;
   onToast: (msg: string) => void;
 }
 
@@ -23,6 +24,7 @@ export const ProvidersView: React.FC<ProvidersViewProps> = ({
   settings,
   onSaveProviders,
   onSaveSettings,
+  onApplyZhiqiaoTemplate,
   onToast
 }) => {
   const [drafts, setDrafts] = useState<ProviderAccount[]>(providers);
@@ -31,6 +33,14 @@ export const ProvidersView: React.FC<ProvidersViewProps> = ({
   const [testingId, setTestingId] = useState<string | null>(null);
   const [testResults, setTestResults] = useState<Record<string, { ok: boolean; msg: string }>>({});
   const [addPreset, setAddPreset] = useState<ProviderPresetId>('claude');
+
+  useEffect(() => {
+    setDrafts(providers);
+  }, [providers]);
+
+  useEffect(() => {
+    setSearchDraft(settings.searchConfig);
+  }, [settings.searchConfig]);
 
   const updateProvider = (id: string, patch: Partial<ProviderAccount>) => {
     setDrafts((prev) => prev.map((p) => (p.id === id ? { ...p, ...patch } : p)));
@@ -112,6 +122,64 @@ export const ProvidersView: React.FC<ProvidersViewProps> = ({
           </div>
         </div>
 
+        <div className="card setup-guide-card">
+          <div className="row-between" style={{ gap: 12, flexWrap: 'wrap' }}>
+            <div>
+              <div className="row-gap">
+                <Layers size={15} />
+                <strong>
+                  {lang === 'en-US'
+                    ? '¥0.2 / ¥0.5 Dual-Tier Quick Setup (Zhiqiao zhiqiao.ai)'
+                    : '¥0.2 标准档 / ¥0.5 重大决策档 · 智桥 API 接入清单'}
+                </strong>
+              </div>
+              <div className="field-hint" style={{ marginTop: 4 }}>
+                {lang === 'en-US'
+                  ? 'Base URL (api-jp.zhiqiao.ai/v1) and all 6 advisors are pre-wired. Just create 3 group keys on zhiqiao.ai/keys (OpenAI, DeepSeek, default) and paste them below.'
+                  : '接口地址（api-jp.zhiqiao.ai/v1）与双档 6 位参谋已全部预配好！只需去 zhiqiao.ai/keys 按以下 3 个分组各建 1 个 Key，粘贴到下方卡片并点「保存配置」即可直接开用。'}
+              </div>
+            </div>
+            <button
+              type="button"
+              className="btn btn-sm btn-secondary"
+              onClick={onApplyZhiqiaoTemplate}
+            >
+              <Layers size={12} /> {t(lang, 'applyZhiqiaoBtn')}
+            </button>
+          </div>
+          <div className="setup-slot-pills">
+            {[
+              {
+                id: 'provider_zhiqiao_openai',
+                label: '1. OpenAI 分组 Key',
+                models: 'GPT-6.2 Sol (¥0.2) + GPT-6.2 Astra (¥0.5)'
+              },
+              {
+                id: 'provider_zhiqiao_deepseek',
+                label: '2. DeepSeek 分组 Key',
+                models: 'DeepSeek V4.1 (双档通用)'
+              },
+              {
+                id: 'provider_zhiqiao_default',
+                label: '3. default 分组 Key',
+                models: 'Claude Sonnet/Opus 5.5 总判 + GLM-5.4'
+              }
+            ].map((slot) => {
+              const found = drafts.find((d) => d.id === slot.id);
+              const done = Boolean(found && found.apiKey.trim());
+              return (
+                <div key={slot.id} className={`setup-slot-pill ${done ? 'done' : ''}`}>
+                  <span className="setup-slot-status">{done ? '✓' : '○'}</span>
+                  <div>
+                    <div className="setup-slot-title">{slot.label}</div>
+                    <div className="setup-slot-sub">{slot.models}</div>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+
         <div className="cards-grid-2">
           {drafts.map((p) => {
             const preset = PROVIDER_PRESETS[p.presetId] || PROVIDER_PRESETS.custom;
@@ -179,6 +247,12 @@ export const ProvidersView: React.FC<ProvidersViewProps> = ({
                   </div>
                 </div>
 
+                {p.groupHint && (
+                  <div className="provider-group-hint">
+                    {p.groupHint}
+                  </div>
+                )}
+
                 <div className="field">
                   <label>API Key</label>
                   <div className="row-gap">
@@ -216,7 +290,7 @@ export const ProvidersView: React.FC<ProvidersViewProps> = ({
                       onChange={(e) => updateProvider(p.id, { defaultModel: e.target.value })}
                     />
                     <datalist id={`models_${p.id}`}>
-                      {preset.suggestedModels.map((m) => (
+                      {(p.availableModels?.length ? p.availableModels : preset.suggestedModels).map((m) => (
                         <option key={m} value={m} />
                       ))}
                     </datalist>

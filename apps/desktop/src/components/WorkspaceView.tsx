@@ -1,20 +1,26 @@
-import React, { useMemo, useRef, useState } from 'react';
-import type {
-  AgentMember,
-  AppSettings,
-  AttachmentItem,
-  Playbook,
-  ProviderAccount,
-  RoundRecord,
-  SessionRecord,
-  TurnRecord,
-  VerdictRecord
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  USD_TO_CNY_RATE,
+  createZhiqiaoStarterBundle,
+  type AgentMember,
+  type AppSettings,
+  type AttachmentItem,
+  type CouncilModeId,
+  type CouncilTierPreset,
+  type Playbook,
+  type ProviderAccount,
+  type RoundRecord,
+  type SessionRecord,
+  type TurnRecord,
+  type VerdictRecord
 } from '@sextant/core';
 import {
   Copy,
+  Crown,
   Download,
   ExternalLink,
   Globe,
+  KeyRound,
   Maximize2,
   Paperclip,
   Play,
@@ -22,7 +28,8 @@ import {
   RotateCcw,
   Scale,
   Square,
-  X
+  X,
+  Zap
 } from 'lucide-react';
 import { t, type Lang } from '../i18n.js';
 import { MarkdownView } from './MarkdownView.js';
@@ -89,6 +96,14 @@ export const WorkspaceView: React.FC<WorkspaceViewProps> = ({
   const [rejudgeModelId, setRejudgeModelId] = useState<string>(settings.selectedJudgeAgentId || '');
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
 
+  useEffect(() => {
+    setTotalRounds(settings.defaultRounds || 3);
+  }, [settings.defaultRounds]);
+
+  useEffect(() => {
+    setRejudgeModelId(settings.selectedJudgeAgentId || '');
+  }, [settings.selectedJudgeAgentId]);
+
   const providersById = useMemo(
     () => Object.fromEntries(providers.map((p) => [p.id, p])),
     [providers]
@@ -98,28 +113,96 @@ export const WorkspaceView: React.FC<WorkspaceViewProps> = ({
     [agents]
   );
 
+  const tierPresets = useMemo<CouncilTierPreset[]>(() => {
+    if (settings.tierPresets && settings.tierPresets.length > 0) {
+      return settings.tierPresets;
+    }
+    return createZhiqiaoStarterBundle().tierPresets;
+  }, [settings.tierPresets]);
+
   const isAgentReady = (a: AgentMember) => {
     const p = providersById[a.providerId];
     return Boolean(p && (p.presetId === 'ollama' || p.apiKey.trim().length > 0));
   };
 
-  const readyAgentsCount = agents.filter(isAgentReady).length;
   const selectedParticipants = settings.selectedParticipantIds.filter((id) => agentsById[id]);
   const selectedJudgeId =
     settings.selectedJudgeAgentId && agentsById[settings.selectedJudgeAgentId]
       ? settings.selectedJudgeAgentId
       : null;
 
+  const activeTierId = useMemo<CouncilModeId>(() => {
+    const sameSet = (a: string[], b: string[]) =>
+      a.length === b.length && a.every((id) => b.includes(id));
+    for (const tier of tierPresets) {
+      if (
+        sameSet(selectedParticipants, tier.participantIds) &&
+        selectedJudgeId === tier.judgeAgentId &&
+        totalRounds === tier.rounds
+      ) {
+        return tier.id;
+      }
+    }
+    return 'custom';
+  }, [tierPresets, selectedParticipants, selectedJudgeId, totalRounds]);
+
+  const missingProviderNames = useMemo(() => {
+    const ids = [...selectedParticipants, ...(selectedJudgeId ? [selectedJudgeId] : [])];
+    const missing = new Set<string>();
+    for (const id of ids) {
+      const a = agentsById[id];
+      if (!a) continue;
+      const p = providersById[a.providerId];
+      if (!p || (p.presetId !== 'ollama' && !p.apiKey.trim())) {
+        missing.add(p?.name || a.name);
+      }
+    }
+    return Array.from(missing);
+  }, [selectedParticipants, selectedJudgeId, agentsById, providersById]);
+
+  const formatCost = (usd: number) => {
+    if (lang === 'en-US') return `$${usd.toFixed(4)}`;
+    const cny = usd * USD_TO_CNY_RATE;
+    return `≈ ¥${cny.toFixed(3)} ($${usd.toFixed(4)})`;
+  };
+
+  const handleSelectTier = async (tier: CouncilTierPreset) => {
+    const validParticipants = tier.participantIds.filter((id) => Boolean(agentsById[id]));
+    const validJudge = tier.judgeAgentId && agentsById[tier.judgeAgentId] ? tier.judgeAgentId : null;
+    if (validParticipants.length === 0) {
+      onToast(
+        lang === 'en-US'
+          ? 'Preset advisors not found. Load the dual-tier preset in Providers & Search.'
+          : '未找到该档位对应的参谋，请在「API 与联网设置」中点击「一键载入 0.2 / 0.5 双档框架」'
+      );
+      onOpenProviders();
+      return;
+    }
+    setTotalRounds(tier.rounds);
+    setRejudgeModelId(validJudge || '');
+    await onUpdateSettings({
+      selectedParticipantIds: validParticipants,
+      selectedJudgeAgentId: validJudge,
+      defaultRounds: tier.rounds,
+      activeModeId: tier.id
+    });
+    onToast(
+      lang === 'en-US'
+        ? `Switched to ${tier.nameEn} (${tier.priceBadgeEn})`
+        : `已切换至「${tier.name} · ${tier.priceBadge}」`
+    );
+  };
+
   const toggleParticipant = async (agentId: string) => {
     const exists = selectedParticipants.includes(agentId);
     const next = exists
       ? selectedParticipants.filter((id) => id !== agentId)
       : [...selectedParticipants, agentId];
-    await onUpdateSettings({ selectedParticipantIds: next });
+    await onUpdateSettings({ selectedParticipantIds: next, activeModeId: 'custom' });
   };
 
   const handleJudgeChange = async (nextId: string) => {
-    await onUpdateSettings({ selectedJudgeAgentId: nextId || null });
+    await onUpdateSettings({ selectedJudgeAgentId: nextId || null, activeModeId: 'custom' });
     setRejudgeModelId(nextId);
   };
 
@@ -191,14 +274,16 @@ export const WorkspaceView: React.FC<WorkspaceViewProps> = ({
       onToast(lang === 'en-US' ? 'Please select at least 1 AI advisor' : '请至少勾选 1 位 AI 参谋上桌');
       return;
     }
-    const missingKey = selectedParticipants
-      .map((id) => agentsById[id])
-      .find((a) => a && !isAgentReady(a));
-    if (missingKey) {
+    const missingAgent = [
+      ...selectedParticipants.map((id) => agentsById[id]),
+      ...(selectedJudgeId ? [agentsById[selectedJudgeId]] : [])
+    ].find((a) => a && !isAgentReady(a));
+    if (missingAgent) {
+      const providerName = providersById[missingAgent.providerId]?.name || missingAgent.name;
       onToast(
         lang === 'en-US'
-          ? `Please configure API key for ${missingKey.name} first`
-          : `请先在「API 与联网设置」中填写 ${missingKey.name} 的 API Key`
+          ? `Please configure API key for ${providerName} first`
+          : `请先在「API 与联网设置」中填入「${providerName}」的 API Key`
       );
       onOpenProviders();
       return;
@@ -278,7 +363,7 @@ export const WorkspaceView: React.FC<WorkspaceViewProps> = ({
                 ? `${t(lang, 'blindReveal')}：${revealEntries.join(' · ')}`
                 : t(lang, 'nonAnonymous')}
               {verdict.usage?.outputTokens > 0 &&
-                ` ｜ ${verdict.usage.inputTokens.toLocaleString()} in / ${verdict.usage.outputTokens.toLocaleString()} out · $${verdict.usage.estimatedCostUsd.toFixed(4)}`}
+                ` ｜ ${verdict.usage.inputTokens.toLocaleString()} in / ${verdict.usage.outputTokens.toLocaleString()} out · ${formatCost(verdict.usage.estimatedCostUsd)}`}
             </div>
           </div>
 
@@ -462,8 +547,8 @@ export const WorkspaceView: React.FC<WorkspaceViewProps> = ({
                   {activeSession.participantIds.length} AI
                 </span>
                 <span className="metric-pill">
-                  {(activeSession.totalUsage.inputTokens + activeSession.totalUsage.outputTokens).toLocaleString()} tok · $
-                  {activeSession.totalUsage.estimatedCostUsd.toFixed(4)} ·{' '}
+                  {(activeSession.totalUsage.inputTokens + activeSession.totalUsage.outputTokens).toLocaleString()} tok ·{' '}
+                  {formatCost(activeSession.totalUsage.estimatedCostUsd)} ·{' '}
                   {(activeSession.totalLatencyMs / 1000).toFixed(1)}s
                 </span>
                 <button
@@ -488,6 +573,36 @@ export const WorkspaceView: React.FC<WorkspaceViewProps> = ({
           <div className="welcome-hero">
             <h1>{t(lang, 'welcomeTitle')}</h1>
             <p>{t(lang, 'welcomeSub')}</p>
+
+            {/* Quick 0.2 / 0.5 Decision Tier Cards */}
+            <div className="mode-cards-grid">
+              {tierPresets.map((tier) => {
+                const isActive = activeTierId === tier.id;
+                const isMajor = tier.id === 'major_05';
+                return (
+                  <button
+                    key={tier.id}
+                    type="button"
+                    className={`mode-card ${isActive ? 'active' : ''}`}
+                    onClick={() => handleSelectTier(tier)}
+                  >
+                    <div className="mode-card-top">
+                      <div className="mode-card-title">
+                        {isMajor ? <Crown size={15} /> : <Zap size={15} />}
+                        <span>{lang === 'en-US' ? tier.nameEn : tier.name}</span>
+                      </div>
+                      <span className="mode-price-badge">
+                        {lang === 'en-US' ? tier.priceBadgeEn : tier.priceBadge}
+                      </span>
+                    </div>
+                    <div className="mode-card-desc">
+                      {lang === 'en-US' ? tier.taglineEn : tier.tagline}
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+
             <div className="welcome-grid">
               <div className="welcome-step">
                 <div className="welcome-step-title">{t(lang, 'step1Title')}</div>
@@ -502,15 +617,15 @@ export const WorkspaceView: React.FC<WorkspaceViewProps> = ({
                 <div className="welcome-step-desc">{t(lang, 'step3Desc')}</div>
               </div>
             </div>
-            {readyAgentsCount < 2 && (
+            {missingProviderNames.length > 0 && (
               <div className="welcome-alert">
                 <span>
                   {lang === 'en-US'
-                    ? `Currently ${readyAgentsCount} provider configured. Configure at least 2 API keys (GLM-4.7-Flash & Gemini have free tiers) to unleash multi-AI collaboration.`
-                    : `当前已配置 ${readyAgentsCount} 个可用 AI。建议至少填 2 家 API Key（智谱 GLM-4.7-Flash 免费、Google Gemini 有免费额度）开启多 AI 协同。`}
+                    ? `Current tier needs API key(s) for: ${missingProviderNames.join(', ')}. Paste your keys once to unlock both ¥0.2 & ¥0.5 modes.`
+                    : `当前档位尚需填入 API Key：${missingProviderNames.join('、')}。在设置页粘贴智桥 3 个分组 Key 后即可直接开跑。`}
                 </span>
                 <button className="btn btn-sm btn-primary" onClick={onOpenProviders}>
-                  {t(lang, 'goConfigureApi')}
+                  <KeyRound size={12} /> {t(lang, 'goConfigureApi')}
                 </button>
               </div>
             )}
@@ -549,6 +664,57 @@ export const WorkspaceView: React.FC<WorkspaceViewProps> = ({
       {/* Bottom Fixed Composer Dock */}
       <div className="composer-dock">
         <div className="composer-inner">
+          {/* One-Click 0.2 / 0.5 Decision Tier Switcher */}
+          <div className="mode-switcher-bar">
+            <div className="mode-pill-group">
+              <span className="roster-label">{t(lang, 'modeLabel')}:</span>
+              {tierPresets.map((tier) => {
+                const active = activeTierId === tier.id;
+                const isMajor = tier.id === 'major_05';
+                return (
+                  <button
+                    key={tier.id}
+                    type="button"
+                    disabled={running}
+                    className={`mode-pill ${active ? 'active' : ''}`}
+                    title={lang === 'en-US' ? tier.taglineEn : tier.tagline}
+                    onClick={() => handleSelectTier(tier)}
+                  >
+                    {isMajor ? <Crown size={12} /> : <Zap size={12} />}
+                    <span>{lang === 'en-US' ? tier.nameEn : tier.name}</span>
+                    <span className="mode-pill-price">
+                      {lang === 'en-US' ? tier.priceBadgeEn : tier.priceBadge}
+                    </span>
+                  </button>
+                );
+              })}
+              {activeTierId === 'custom' && (
+                <span className="mode-custom-chip">{t(lang, 'modeCustom')}</span>
+              )}
+            </div>
+
+            <div className="mode-summary-right">
+              <span className="mode-summary-text">
+                {selectedParticipants.map((id) => agentsById[id]?.name).filter(Boolean).join(' + ')}
+                {selectedJudgeId && agentsById[selectedJudgeId]
+                  ? ` → ${t(lang, 'judgeLabel')}: ${agentsById[selectedJudgeId].name}`
+                  : ''}
+              </span>
+              {missingProviderNames.length > 0 && (
+                <button
+                  type="button"
+                  className="btn btn-sm btn-secondary mode-key-btn"
+                  onClick={onOpenProviders}
+                >
+                  <KeyRound size={11} />
+                  {lang === 'en-US'
+                    ? `${missingProviderNames.length} key(s) needed`
+                    : `待填 ${missingProviderNames.length} 个 Key`}
+                </button>
+              )}
+            </div>
+          </div>
+
           <div className="composer-controls">
             {/* Dynamic N-AI Roster Selector */}
             <div className="roster-bar">

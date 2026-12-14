@@ -23,6 +23,8 @@ export interface ProviderAccount {
   availableModels: string[];
   supportsNativeSearch: boolean;
   enabled: boolean;
+  /** Optional guidance note shown in Providers UI (e.g. relay group name to create key under) */
+  groupHint?: string;
 }
 
 export interface AgentMember {
@@ -216,6 +218,22 @@ export interface StreamCallResult {
   latencyMs: number;
 }
 
+export type CouncilModeId = 'standard_02' | 'major_05' | 'custom';
+
+export interface CouncilTierPreset {
+  id: Exclude<CouncilModeId, 'custom'>;
+  name: string;
+  nameEn: string;
+  priceBadge: string;
+  priceBadgeEn: string;
+  tagline: string;
+  taglineEn: string;
+  participantIds: string[];
+  judgeAgentId: string | null;
+  rounds: number;
+  playbookId?: string;
+}
+
 export interface AppSettings {
   language: 'zh-CN' | 'en-US';
   defaultPlaybookId: string;
@@ -225,4 +243,6 @@ export interface AppSettings {
   searchConfig: SearchConfig;
   selectedParticipantIds: string[];
   selectedJudgeAgentId: string | null;
+  activeModeId?: CouncilModeId;
+  tierPresets?: CouncilTierPreset[];
 }
