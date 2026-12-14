@@ -143,7 +143,7 @@ function buildSystemPrompt(
     parts.push(`【你的专属人设与专长】\n${agent.systemPersona.trim()}`);
   }
   if (extraContext?.trim()) {
-    parts.push(`【补充背景上下文】\n${extraContext.trim()}`);
+    parts.push(extraContext.trim());
   }
   return parts.join('\n\n');
 }
@@ -413,6 +413,7 @@ export class SextantOrchestrator {
     providersById: Record<string, ProviderAccount>;
     rounds: RoundRecord[];
     previousContextSummary?: string;
+    injectedContext?: string | null;
     signal?: AbortSignal;
     events?: OrchestratorEvents;
   }): Promise<VerdictRecord> {
@@ -425,6 +426,7 @@ export class SextantOrchestrator {
       providersById,
       rounds,
       previousContextSummary,
+      injectedContext,
       signal,
       events
     } = params;
@@ -512,12 +514,16 @@ export class SextantOrchestrator {
     // Pass text attachments to Judge (omit raw binary images if judge model might be text-only)
     const judgeUserContent = buildUserContentWithAttachments(judgeUserPrompt, attachments, false);
 
+    const judgeSystemPrompt = injectedContext?.trim()
+      ? `${playbook.prompts.judgeSystem}\n\n${injectedContext.trim()}`
+      : playbook.prompts.judgeSystem;
+
     try {
       const res = await this.invoker({
         provider,
         model: judge.model,
         messages: [
-          { role: 'system', content: playbook.prompts.judgeSystem },
+          { role: 'system', content: judgeSystemPrompt },
           { role: 'user', content: judgeUserContent }
         ],
         temperature: judge.temperature,
@@ -774,6 +780,7 @@ export class SextantOrchestrator {
         providersById,
         rounds,
         previousContextSummary,
+        injectedContext,
         signal,
         events
       });

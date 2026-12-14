@@ -234,11 +234,32 @@ export interface CouncilTierPreset {
   playbookId?: string;
 }
 
+export interface MemoryTimelineEntry {
+  id: string;
+  /** YYYY-MM-DD */
+  date: string;
+  /** e.g. ChatGPT / Gemini / Claude / Manual / Sextant Session */
+  source: string;
+  title: string;
+  content: string;
+  createdAt: string;
+}
+
+export interface MemoryProfile {
+  enabled: boolean;
+  /** Consolidated, dated personal background injected into relevant councils */
+  coreSummary: string;
+  /** Chronological archive of imported memory reports & updates */
+  timeline: MemoryTimelineEntry[];
+  updatedAt: string;
+}
+
 export interface AppSettings {
   language: 'zh-CN' | 'en-US';
   defaultPlaybookId: string;
   defaultRounds: number;
   defaultWebSearch: boolean;
+  defaultUseMemory?: boolean;
   enableDesktopNotification: boolean;
   searchConfig: SearchConfig;
   selectedParticipantIds: string[];

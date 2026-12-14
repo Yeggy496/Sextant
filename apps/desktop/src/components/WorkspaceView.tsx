@@ -6,6 +6,7 @@ import {
   type AppSettings,
   type AttachmentItem,
   type CouncilTierPreset,
+  type MemoryProfile,
   type Playbook,
   type ProviderAccount,
   type RoundRecord,
@@ -14,6 +15,8 @@ import {
   type VerdictRecord
 } from '@sextant/core';
 import {
+  BookmarkPlus,
+  Brain,
   Copy,
   Crown,
   Download,
@@ -38,6 +41,7 @@ interface WorkspaceViewProps {
   agents: AgentMember[];
   playbooks: Playbook[];
   settings: AppSettings;
+  memory: MemoryProfile;
   activeSession: SessionRecord | null;
   running: boolean;
   stageMessage: string;
@@ -53,12 +57,15 @@ interface WorkspaceViewProps {
     participantIds: string[];
     judgeAgentId: string | null;
     webSearchEnabled: boolean;
+    useMemory: boolean;
     isFollowUp: boolean;
   }) => Promise<void>;
   onRejudge: (judgeAgentId: string) => Promise<void>;
+  onSaveVerdictToMemory: (sessionId: string) => Promise<void>;
   onAbort: () => Promise<void>;
   onNewTopic: () => void;
   onOpenProviders: () => void;
+  onOpenMemory: () => void;
   onOpenAdvisors: () => void;
   onToast: (msg: string) => void;
 }
@@ -69,6 +76,7 @@ export const WorkspaceView: React.FC<WorkspaceViewProps> = ({
   agents,
   playbooks,
   settings,
+  memory,
   activeSession,
   running,
   stageMessage,
@@ -77,9 +85,11 @@ export const WorkspaceView: React.FC<WorkspaceViewProps> = ({
   liveQuestion,
   onUpdateSettings,
   onStartRun,
+  onSaveVerdictToMemory,
   onAbort,
   onNewTopic,
   onOpenProviders,
+  onOpenMemory,
   onToast
 }) => {
   const [question, setQuestion] = useState('');
@@ -87,9 +97,13 @@ export const WorkspaceView: React.FC<WorkspaceViewProps> = ({
   const [playbookId, setPlaybookId] = useState(settings.defaultPlaybookId || 'collaborate');
   const [totalRounds, setTotalRounds] = useState(settings.defaultRounds || 3);
   const [webSearch, setWebSearch] = useState(settings.defaultWebSearch !== false);
+  const [useMemory, setUseMemory] = useState(settings.defaultUseMemory !== false);
   const [dragOver, setDragOver] = useState(false);
   const [zoomTurn, setZoomTurn] = useState<TurnRecord | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
+
+  const hasMemoryContent = Boolean(memory.coreSummary?.trim() || memory.timeline.length > 0);
+  const memoryActive = hasMemoryContent && memory.enabled && useMemory;
 
   useEffect(() => {
     setTotalRounds(settings.defaultRounds || 3);
@@ -269,6 +283,7 @@ export const WorkspaceView: React.FC<WorkspaceViewProps> = ({
       participantIds: selectedParticipants,
       judgeAgentId: selectedJudgeId,
       webSearchEnabled: webSearch,
+      useMemory: memoryActive,
       isFollowUp: Boolean(activeSession)
     });
   };
@@ -336,6 +351,15 @@ export const WorkspaceView: React.FC<WorkspaceViewProps> = ({
 
           {canRejudge && !running && (
             <div className="verdict-actions">
+              {activeSession && verdict.status === 'done' && (
+                <button
+                  className="btn btn-sm btn-secondary"
+                  onClick={() => onSaveVerdictToMemory(activeSession.id)}
+                  title={lang === 'en-US' ? 'Save this conclusion to personal memory' : '将本次结论带日期存入个人记忆时间线'}
+                >
+                  <BookmarkPlus size={12} /> {t(lang, 'saveToMemory')}
+                </button>
+              )}
               <button className="btn btn-sm btn-secondary" onClick={handleCopyMarkdown}>
                 <Copy size={12} /> {t(lang, 'copyMd')}
               </button>
@@ -664,6 +688,30 @@ export const WorkspaceView: React.FC<WorkspaceViewProps> = ({
                 onClick={() => setWebSearch((v) => !v)}
               >
                 <Globe size={13} /> {t(lang, 'webSearch')}
+              </button>
+
+              <button
+                type="button"
+                disabled={running}
+                className={`search-toggle ${memoryActive ? 'on' : ''}`}
+                title={
+                  hasMemoryContent
+                    ? lang === 'en-US'
+                      ? 'Toggle personal memory context for this session'
+                      : '开关本场个人记忆注入（去左侧「个人记忆」可更新报告）'
+                    : lang === 'en-US'
+                      ? 'No memory report yet — click to import one'
+                      : '尚未导入记忆报告，点击前往喂入旧 AI 的记忆报告'
+                }
+                onClick={() => {
+                  if (!hasMemoryContent) {
+                    onOpenMemory();
+                  } else {
+                    setUseMemory((v) => !v);
+                  }
+                }}
+              >
+                <Brain size={13} /> {hasMemoryContent ? t(lang, 'memoryLabel') : t(lang, 'feedMemory')}
               </button>
 
               {missingProviderNames.length > 0 && (

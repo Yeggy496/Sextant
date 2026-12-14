@@ -4,9 +4,11 @@ import path from 'node:path';
 import {
   BUILTIN_PLAYBOOKS,
   createAutoAgentForProvider,
+  createEmptyMemoryProfile,
   createOpenLuxStarterBundle,
   type AgentMember,
   type AppSettings,
+  type MemoryProfile,
   type Playbook,
   type ProviderAccount,
   type SessionRecord
@@ -248,6 +250,7 @@ export function loadSettings(agents: AgentMember[]): AppSettings {
     defaultPlaybookId: 'collaborate',
     defaultRounds: 3,
     defaultWebSearch: true,
+    defaultUseMemory: true,
     enableDesktopNotification: true,
     searchConfig: {
       mode: 'dual_track',
@@ -333,5 +336,27 @@ export function deleteSessionById(id: string): SessionSummary[] {
   }
   const next = listSessionSummaries().filter((s) => s.id !== id);
   writeJsonFile('sessions/index.json', next);
+  return next;
+}
+
+export function loadMemoryProfile(): MemoryProfile {
+  const saved = readJsonFile<Partial<MemoryProfile> | null>('memory.json', null);
+  if (!saved) return createEmptyMemoryProfile();
+  return {
+    enabled: saved.enabled !== false,
+    coreSummary: typeof saved.coreSummary === 'string' ? saved.coreSummary : '',
+    timeline: Array.isArray(saved.timeline) ? saved.timeline : [],
+    updatedAt: saved.updatedAt || new Date().toISOString()
+  };
+}
+
+export function saveMemoryProfile(profile: MemoryProfile): MemoryProfile {
+  const next: MemoryProfile = {
+    enabled: profile.enabled !== false,
+    coreSummary: profile.coreSummary || '',
+    timeline: Array.isArray(profile.timeline) ? profile.timeline : [],
+    updatedAt: new Date().toISOString()
+  };
+  writeJsonFile('memory.json', next);
   return next;
 }

@@ -1,17 +1,20 @@
 import React, { useEffect, useState } from 'react';
-import type {
-  AgentMember,
-  AppSettings,
-  AttachmentItem,
-  Playbook,
-  ProviderAccount,
-  RoundRecord,
-  SessionRecord,
-  TurnRecord,
-  VerdictRecord
+import {
+  createEmptyMemoryProfile,
+  type AgentMember,
+  type AppSettings,
+  type AttachmentItem,
+  type MemoryProfile,
+  type Playbook,
+  type ProviderAccount,
+  type RoundRecord,
+  type SessionRecord,
+  type TurnRecord,
+  type VerdictRecord
 } from '@sextant/core';
 import {
   BookOpen,
+  Brain,
   KeyRound,
   Languages,
   MessageSquare,
@@ -21,12 +24,13 @@ import {
 } from 'lucide-react';
 import type { SessionSummary } from '../electron/store.js';
 import { AdvisorsView } from './components/AdvisorsView.js';
+import { MemoryView } from './components/MemoryView.js';
 import { PlaybooksView } from './components/PlaybooksView.js';
 import { ProvidersView } from './components/ProvidersView.js';
 import { WorkspaceView } from './components/WorkspaceView.js';
 import { t, type Lang } from './i18n.js';
 
-type NavTab = 'workspace' | 'advisors' | 'playbooks' | 'providers';
+type NavTab = 'workspace' | 'memory' | 'advisors' | 'playbooks' | 'providers';
 
 export const App: React.FC = () => {
   const [ready, setReady] = useState(false);
@@ -35,6 +39,7 @@ export const App: React.FC = () => {
   const [agents, setAgents] = useState<AgentMember[]>([]);
   const [playbooks, setPlaybooks] = useState<Playbook[]>([]);
   const [settings, setSettings] = useState<AppSettings | null>(null);
+  const [memory, setMemory] = useState<MemoryProfile>(() => createEmptyMemoryProfile());
   const [sessions, setSessions] = useState<SessionSummary[]>([]);
   const [activeSession, setActiveSession] = useState<SessionRecord | null>(null);
 
@@ -57,6 +62,7 @@ export const App: React.FC = () => {
       setAgents(data.agents || []);
       setPlaybooks(data.playbooks || []);
       setSettings(data.settings);
+      setMemory(data.memory || createEmptyMemoryProfile());
       setSessions(data.sessions || []);
       setReady(true);
     });
@@ -168,6 +174,7 @@ export const App: React.FC = () => {
     participantIds: string[];
     judgeAgentId: string | null;
     webSearchEnabled: boolean;
+    useMemory: boolean;
     isFollowUp: boolean;
   }) => {
     setRunning(true);
@@ -210,6 +217,20 @@ export const App: React.FC = () => {
       setActiveSession(res.session);
       setSessions(res.summaries || []);
       showToast(lang === 'en-US' ? 'Verdict updated!' : '终局总判已更新！');
+    } else if (res?.error) {
+      showToast(res.error);
+    }
+  };
+
+  const handleSaveVerdictToMemory = async (sessionId: string) => {
+    const res = await window.sextant.saveVerdictToMemory(sessionId);
+    if (res?.ok && res.memory) {
+      setMemory(res.memory);
+      showToast(
+        lang === 'en-US'
+          ? 'Saved decision verdict to personal memory timeline!'
+          : '已将本次裁决结论带日期记入个人记忆时间线！'
+      );
     } else if (res?.error) {
       showToast(res.error);
     }
@@ -264,6 +285,18 @@ export const App: React.FC = () => {
           >
             <MessageSquare size={15} />
             <span>{t(lang, 'navWorkspace')}</span>
+          </button>
+          <button
+            className={`nav-item ${nav === 'memory' ? 'active' : ''}`}
+            onClick={() => setNav('memory')}
+          >
+            <Brain size={15} />
+            <span>{t(lang, 'navMemory')}</span>
+            {memory.coreSummary.trim().length > 0 && (
+              <span className="nav-badge">
+                {memory.timeline.length > 0 ? memory.timeline.length : '✓'}
+              </span>
+            )}
           </button>
           <button
             className={`nav-item ${nav === 'advisors' ? 'active' : ''}`}
@@ -338,6 +371,7 @@ export const App: React.FC = () => {
             agents={agents}
             playbooks={playbooks}
             settings={settings}
+            memory={memory}
             activeSession={activeSession}
             running={running}
             stageMessage={stageMessage}
@@ -347,10 +381,21 @@ export const App: React.FC = () => {
             onUpdateSettings={handleUpdateSettings}
             onStartRun={handleStartRun}
             onRejudge={handleRejudge}
+            onSaveVerdictToMemory={handleSaveVerdictToMemory}
             onAbort={handleAbort}
             onNewTopic={() => setActiveSession(null)}
             onOpenProviders={() => setNav('providers')}
+            onOpenMemory={() => setNav('memory')}
             onOpenAdvisors={() => setNav('advisors')}
+            onToast={showToast}
+          />
+        )}
+
+        {nav === 'memory' && (
+          <MemoryView
+            lang={lang}
+            memory={memory}
+            onMemoryChange={setMemory}
             onToast={showToast}
           />
         )}

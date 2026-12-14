@@ -4,12 +4,16 @@ import path from 'node:path';
 import {
   SextantOrchestrator,
   buildSessionMarkdown,
+  formatMemoryForInjection,
+  mergeMemoryWithAI,
   parsePlaybookYaml,
   serializePlaybookYaml,
   testProviderConnection,
   type AgentMember,
   type AppSettings,
   type AttachmentItem,
+  type MemoryProfile,
+  type MemoryTimelineEntry,
   type Playbook,
   type ProviderAccount,
   type SessionRecord
@@ -20,11 +24,13 @@ import {
   deleteSessionById,
   listSessionSummaries,
   loadAgents,
+  loadMemoryProfile,
   loadPlaybooks,
   loadProviders,
   loadSessionById,
   loadSettings,
   saveAgents,
+  saveMemoryProfile,
   savePlaybooks,
   saveProviders,
   saveSession,
@@ -127,7 +133,8 @@ function registerIpcHandlers() {
     const playbooks = loadPlaybooks();
     const settings = loadSettings(agents);
     const sessions = listSessionSummaries();
-    return { providers, agents, playbooks, settings, sessions };
+    const memory = loadMemoryProfile();
+    return { providers, agents, playbooks, settings, sessions, memory };
   });
 
   ipcMain.handle('sextant:saveProviders', (_evt, providers: ProviderAccount[]) => {
@@ -183,6 +190,187 @@ function registerIpcHandlers() {
 
   ipcMain.handle('sextant:saveSettings', (_evt, settings: AppSettings) => {
     return saveSettings(settings);
+  });
+
+  ipcMain.handle('sextant:saveMemory', (_evt, profile: MemoryProfile) => {
+    return saveMemoryProfile(profile);
+  });
+
+  ipcMain.handle('sextant:pickMemoryFile', async () => {
+    if (!mainWindow) return { ok: false, canceled: true };
+    const { canceled, filePaths } = await dialog.showOpenDialog(mainWindow, {
+      title: '选择记忆报告文件（Markdown / TXT / Word / PDF）',
+      properties: ['openFile'],
+      filters: [
+        { name: 'Memory Reports', extensions: ['md', 'txt', 'docx', 'pdf', 'json'] },
+        { name: 'All Files', extensions: ['*'] }
+      ]
+    });
+    if (canceled || !filePaths[0]) return { ok: false, canceled: true };
+    const parsed = await parseFilePathToAttachment(filePaths[0]);
+    return {
+      ok: true,
+      name: parsed.name,
+      content: parsed.textContent || ''
+    };
+  });
+
+  ipcMain.handle(
+    'sextant:importMemoryReport',
+    async (
+      _evt,
+      payload: {
+        title: string;
+        source: string;
+        date: string;
+        content: string;
+        mode: 'append' | 'ai_merge';
+      }
+    ) => {
+      const content = (payload.content || '').trim();
+      if (!content) return { ok: false, error: '记忆报告内容不能为空' };
+
+      const profile = loadMemoryProfile();
+      const dateStr = (payload.date || new Date().toISOString().slice(0, 10)).trim();
+      const source = (payload.source || '外部 AI 记忆报告').trim();
+      const title = (payload.title || `${source} (${dateStr})`).trim();
+
+      const entry: MemoryTimelineEntry = {
+        id: `mem_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+        date: dateStr,
+        source,
+        title,
+        content,
+        createdAt: new Date().toISOString()
+      };
+
+      let nextSummary = profile.coreSummary || '';
+      let mergedBy: string | undefined;
+
+      if (payload.mode === 'ai_merge') {
+        const providers = loadProviders();
+        const readyProviders = providers.filter(
+          (p) => p.enabled !== false && (p.presetId === 'ollama' || p.apiKey.trim().length > 0)
+        );
+        const preferred =
+          readyProviders.find((p) => p.id === 'provider_openlux_gpt') ||
+          readyProviders.find((p) => p.presetId === 'openai') ||
+          readyProviders[0];
+        if (!preferred) {
+          return {
+            ok: false,
+            error: '尚未配置可用 API Key，无法执行 AI 智能融合。你可以先点「直接存入记忆」（免费离线），等配好 Key 后随时再一键融合。'
+          };
+        }
+        try {
+          const model = preferred.defaultModel || preferred.availableModels[0] || 'gpt-6.2-sol';
+          const merged = await mergeMemoryWithAI({
+            existingSummary: profile.coreSummary,
+            newReport: content,
+            reportDate: dateStr,
+            reportSource: source,
+            provider: preferred,
+            model
+          });
+          nextSummary = merged.mergedSummary;
+          mergedBy = `${preferred.name} · ${model}`;
+        } catch (err) {
+          return {
+            ok: false,
+            error: `AI 智能融合失败：${err instanceof Error ? err.message : String(err)}`
+          };
+        }
+      } else {
+        const block = `### [${dateStr}] ${title}（${source}）\n${content}`;
+        nextSummary = nextSummary.trim() ? `${nextSummary.trim()}\n\n---\n\n${block}` : block;
+      }
+
+      const nextTimeline = [entry, ...profile.timeline].sort((a, b) =>
+        (b.date || b.createdAt).localeCompare(a.date || a.createdAt)
+      );
+      const saved = saveMemoryProfile({
+        ...profile,
+        enabled: true,
+        coreSummary: nextSummary,
+        timeline: nextTimeline
+      });
+
+      return { ok: true, memory: saved, entry, mergedBy };
+    }
+  );
+
+  ipcMain.handle('sextant:compactMemoryWithAI', async () => {
+    const profile = loadMemoryProfile();
+    if (!profile.coreSummary.trim()) {
+      return { ok: false, error: '核心记忆为空，无需整理精简' };
+    }
+    const providers = loadProviders();
+    const readyProviders = providers.filter(
+      (p) => p.enabled !== false && (p.presetId === 'ollama' || p.apiKey.trim().length > 0)
+    );
+    const preferred =
+      readyProviders.find((p) => p.id === 'provider_openlux_gpt') ||
+      readyProviders.find((p) => p.presetId === 'openai') ||
+      readyProviders[0];
+    if (!preferred) {
+      return { ok: false, error: '请先在「API 与联网设置」中配置至少一个 API Key 才能使用 AI 精简整理' };
+    }
+    try {
+      const model = preferred.defaultModel || preferred.availableModels[0] || 'gpt-6.2-sol';
+      const today = new Date().toISOString().slice(0, 10);
+      const res = await mergeMemoryWithAI({
+        existingSummary: '',
+        newReport: profile.coreSummary,
+        reportDate: today,
+        reportSource: '已有核心记忆去重精简',
+        provider: preferred,
+        model
+      });
+      const saved = saveMemoryProfile({
+        ...profile,
+        coreSummary: res.mergedSummary
+      });
+      return { ok: true, memory: saved, mergedBy: `${preferred.name} · ${model}` };
+    } catch (err) {
+      return {
+        ok: false,
+        error: `AI 整理精简失败：${err instanceof Error ? err.message : String(err)}`
+      };
+    }
+  });
+
+  ipcMain.handle('sextant:saveVerdictToMemory', (_evt, sessionId: string) => {
+    const session = loadSessionById(sessionId);
+    if (!session) return { ok: false, error: '找不到该会议记录' };
+    const verdictText = session.verdict?.content?.trim();
+    if (!verdictText) return { ok: false, error: '该会议还没有可保存的总判结论' };
+
+    const profile = loadMemoryProfile();
+    const dateStr = (session.createdAt || new Date().toISOString()).slice(0, 10);
+    const snippet = verdictText.length > 900 ? `${verdictText.slice(0, 900)}…` : verdictText;
+    const content = `议题：${session.question}\n\n关键裁决要点：\n${snippet}`;
+
+    const entry: MemoryTimelineEntry = {
+      id: `mem_sess_${Date.now()}`,
+      date: dateStr,
+      source: 'Sextant 会议结论',
+      title: session.title || session.question.slice(0, 32),
+      content,
+      createdAt: new Date().toISOString()
+    };
+
+    const block = `### [${dateStr}] 决策记录：${entry.title}\n${content}`;
+    const nextSummary = profile.coreSummary.trim()
+      ? `${profile.coreSummary.trim()}\n\n---\n\n${block}`
+      : block;
+
+    const saved = saveMemoryProfile({
+      ...profile,
+      enabled: true,
+      coreSummary: nextSummary,
+      timeline: [entry, ...profile.timeline]
+    });
+    return { ok: true, memory: saved, entry };
   });
 
   ipcMain.handle('sextant:pickFiles', async () => {
@@ -277,6 +465,7 @@ function registerIpcHandlers() {
         participantIds: string[];
         judgeAgentId: string | null;
         webSearchEnabled: boolean;
+        useMemory?: boolean;
         isFollowUp?: boolean;
       }
     ) => {
@@ -312,6 +501,7 @@ function registerIpcHandlers() {
 
       const orchestrator = new SextantOrchestrator();
       const runId = `run_${Date.now()}`;
+      const shouldInjectMemory = payload.useMemory !== false;
 
       try {
         const out = await orchestrator.runSession({
@@ -326,6 +516,11 @@ function registerIpcHandlers() {
           webSearchEnabled: payload.webSearchEnabled,
           isFollowUp: Boolean(payload.isFollowUp && existingSession),
           previousContextSummary,
+          contextProvider: shouldInjectMemory
+            ? {
+                getContextForSession: async () => formatMemoryForInjection(loadMemoryProfile())
+              }
+            : undefined,
           signal,
           events: {
             onStage: (info) => emitRunEvent({ runId, type: 'stage', ...info }),
@@ -436,6 +631,7 @@ function registerIpcHandlers() {
           judge,
           providersById,
           rounds: session.rounds,
+          injectedContext: formatMemoryForInjection(loadMemoryProfile()),
           signal,
           events: {
             onStage: (info) => emitRunEvent({ runId, type: 'stage', ...info }),

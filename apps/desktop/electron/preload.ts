@@ -10,6 +10,17 @@ export interface SextantBridge {
   exportPlaybookYaml: (playbook: any) => Promise<any>;
   importPlaybookYaml: () => Promise<any>;
   saveSettings: (settings: any) => Promise<any>;
+  saveMemory: (profile: any) => Promise<any>;
+  pickMemoryFile: () => Promise<any>;
+  importMemoryReport: (payload: {
+    title: string;
+    source: string;
+    date: string;
+    content: string;
+    mode: 'append' | 'ai_merge';
+  }) => Promise<any>;
+  compactMemoryWithAI: () => Promise<any>;
+  saveVerdictToMemory: (sessionId: string) => Promise<any>;
   pickFiles: () => Promise<any[]>;
   parseDroppedFiles: (files: Array<{ name: string; mimeType?: string; base64: string }>) => Promise<any[]>;
   loadSession: (id: string) => Promise<any>;
@@ -32,6 +43,11 @@ const api: SextantBridge = {
   exportPlaybookYaml: (playbook) => ipcRenderer.invoke('sextant:exportPlaybookYaml', playbook),
   importPlaybookYaml: () => ipcRenderer.invoke('sextant:importPlaybookYaml'),
   saveSettings: (settings) => ipcRenderer.invoke('sextant:saveSettings', settings),
+  saveMemory: (profile) => ipcRenderer.invoke('sextant:saveMemory', profile),
+  pickMemoryFile: () => ipcRenderer.invoke('sextant:pickMemoryFile'),
+  importMemoryReport: (payload) => ipcRenderer.invoke('sextant:importMemoryReport', payload),
+  compactMemoryWithAI: () => ipcRenderer.invoke('sextant:compactMemoryWithAI'),
+  saveVerdictToMemory: (sessionId) => ipcRenderer.invoke('sextant:saveVerdictToMemory', sessionId),
   pickFiles: () => ipcRenderer.invoke('sextant:pickFiles'),
   parseDroppedFiles: (files) => ipcRenderer.invoke('sextant:parseDroppedFiles', files),
   loadSession: (id) => ipcRenderer.invoke('sextant:loadSession', id),
