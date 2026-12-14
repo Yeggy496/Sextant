@@ -5,7 +5,6 @@ import {
   type AgentMember,
   type AppSettings,
   type AttachmentItem,
-  type CouncilModeId,
   type CouncilTierPreset,
   type Playbook,
   type ProviderAccount,
@@ -24,7 +23,6 @@ import {
   Maximize2,
   Paperclip,
   Play,
-  RefreshCw,
   RotateCcw,
   Scale,
   Square,
@@ -79,11 +77,9 @@ export const WorkspaceView: React.FC<WorkspaceViewProps> = ({
   liveQuestion,
   onUpdateSettings,
   onStartRun,
-  onRejudge,
   onAbort,
   onNewTopic,
   onOpenProviders,
-  onOpenAdvisors,
   onToast
 }) => {
   const [question, setQuestion] = useState('');
@@ -93,16 +89,11 @@ export const WorkspaceView: React.FC<WorkspaceViewProps> = ({
   const [webSearch, setWebSearch] = useState(settings.defaultWebSearch !== false);
   const [dragOver, setDragOver] = useState(false);
   const [zoomTurn, setZoomTurn] = useState<TurnRecord | null>(null);
-  const [rejudgeModelId, setRejudgeModelId] = useState<string>(settings.selectedJudgeAgentId || '');
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
 
   useEffect(() => {
     setTotalRounds(settings.defaultRounds || 3);
   }, [settings.defaultRounds]);
-
-  useEffect(() => {
-    setRejudgeModelId(settings.selectedJudgeAgentId || '');
-  }, [settings.selectedJudgeAgentId]);
 
   const providersById = useMemo(
     () => Object.fromEntries(providers.map((p) => [p.id, p])),
@@ -120,31 +111,21 @@ export const WorkspaceView: React.FC<WorkspaceViewProps> = ({
     return createOpenLuxStarterBundle().tierPresets;
   }, [settings.tierPresets]);
 
+  const activeTier = useMemo<CouncilTierPreset>(() => {
+    const mode = settings.activeModeId === 'major_05' ? 'major_05' : 'standard_02';
+    return tierPresets.find((tp) => tp.id === mode) || tierPresets[0];
+  }, [tierPresets, settings.activeModeId]);
+
   const isAgentReady = (a: AgentMember) => {
     const p = providersById[a.providerId];
     return Boolean(p && (p.presetId === 'ollama' || p.apiKey.trim().length > 0));
   };
 
-  const selectedParticipants = settings.selectedParticipantIds.filter((id) => agentsById[id]);
+  const selectedParticipants = activeTier.participantIds.filter((id) => agentsById[id]);
   const selectedJudgeId =
-    settings.selectedJudgeAgentId && agentsById[settings.selectedJudgeAgentId]
-      ? settings.selectedJudgeAgentId
+    activeTier.judgeAgentId && agentsById[activeTier.judgeAgentId]
+      ? activeTier.judgeAgentId
       : null;
-
-  const activeTierId = useMemo<CouncilModeId>(() => {
-    const sameSet = (a: string[], b: string[]) =>
-      a.length === b.length && a.every((id) => b.includes(id));
-    for (const tier of tierPresets) {
-      if (
-        sameSet(selectedParticipants, tier.participantIds) &&
-        selectedJudgeId === tier.judgeAgentId &&
-        totalRounds === tier.rounds
-      ) {
-        return tier.id;
-      }
-    }
-    return 'custom';
-  }, [tierPresets, selectedParticipants, selectedJudgeId, totalRounds]);
 
   const missingProviderNames = useMemo(() => {
     const ids = [...selectedParticipants, ...(selectedJudgeId ? [selectedJudgeId] : [])];
@@ -172,14 +153,13 @@ export const WorkspaceView: React.FC<WorkspaceViewProps> = ({
     if (validParticipants.length === 0) {
       onToast(
         lang === 'en-US'
-          ? 'Preset advisors not found. Load the dual-tier preset in Providers & Search.'
-          : '未找到该档位对应的参谋，请在「API 与联网设置」中点击「一键载入 0.2 / 0.5 双档框架」'
+          ? 'Preset advisors not found. Load the OpenLux preset in Providers & Search.'
+          : '未找到该档位对应的 3 个预设模型，请在「API 与联网设置」中点击「一键载入 OpenLux 双档框架」'
       );
       onOpenProviders();
       return;
     }
     setTotalRounds(tier.rounds);
-    setRejudgeModelId(validJudge || '');
     await onUpdateSettings({
       selectedParticipantIds: validParticipants,
       selectedJudgeAgentId: validJudge,
@@ -188,22 +168,9 @@ export const WorkspaceView: React.FC<WorkspaceViewProps> = ({
     });
     onToast(
       lang === 'en-US'
-        ? `Switched to ${tier.nameEn} (${tier.priceBadgeEn})`
-        : `已切换至「${tier.name} · ${tier.priceBadge}」`
+        ? `Switched to ${tier.nameEn}`
+        : `已切换至「${tier.name}」`
     );
-  };
-
-  const toggleParticipant = async (agentId: string) => {
-    const exists = selectedParticipants.includes(agentId);
-    const next = exists
-      ? selectedParticipants.filter((id) => id !== agentId)
-      : [...selectedParticipants, agentId];
-    await onUpdateSettings({ selectedParticipantIds: next, activeModeId: 'custom' });
-  };
-
-  const handleJudgeChange = async (nextId: string) => {
-    await onUpdateSettings({ selectedJudgeAgentId: nextId || null, activeModeId: 'custom' });
-    setRejudgeModelId(nextId);
   };
 
   const handlePlaybookChange = (id: string) => {
@@ -369,24 +336,6 @@ export const WorkspaceView: React.FC<WorkspaceViewProps> = ({
 
           {canRejudge && !running && (
             <div className="verdict-actions">
-              <select
-                className="compact-select"
-                value={rejudgeModelId || verdict.judgeAgentId}
-                onChange={(e) => setRejudgeModelId(e.target.value)}
-                title="Switch Judge"
-              >
-                {agents.filter(isAgentReady).map((a) => (
-                  <option key={a.id} value={a.id}>
-                    {a.name} ({a.model})
-                  </option>
-                ))}
-              </select>
-              <button
-                className="btn btn-sm btn-secondary"
-                onClick={() => onRejudge(rejudgeModelId || verdict.judgeAgentId)}
-              >
-                <RefreshCw size={12} /> {t(lang, 'rejudge')}
-              </button>
               <button className="btn btn-sm btn-secondary" onClick={handleCopyMarkdown}>
                 <Copy size={12} /> {t(lang, 'copyMd')}
               </button>
@@ -572,12 +521,16 @@ export const WorkspaceView: React.FC<WorkspaceViewProps> = ({
         {!hasContent ? (
           <div className="welcome-hero">
             <h1>{t(lang, 'welcomeTitle')}</h1>
-            <p>{t(lang, 'welcomeSub')}</p>
+            <p>
+              {lang === 'en-US'
+                ? 'Choose between Daily (¥0.2) and Major Decision (¥0.5) — each tier comes pre-deployed with 3 frontier models ready to deliberate and synthesize.'
+                : '只需在「0.2 档（日常）」与「0.5 档（重大）」之间一键切换——每档均已部署好 3 个对应模型，直接提问即可自动多轮协同并输出最终裁决。'}
+            </p>
 
-            {/* Quick 0.2 / 0.5 Decision Tier Cards */}
+            {/* Clean 2-Option Decision Mode Cards */}
             <div className="mode-cards-grid">
               {tierPresets.map((tier) => {
-                const isActive = activeTierId === tier.id;
+                const isActive = activeTier.id === tier.id;
                 const isMajor = tier.id === 'major_05';
                 return (
                   <button
@@ -603,26 +556,12 @@ export const WorkspaceView: React.FC<WorkspaceViewProps> = ({
               })}
             </div>
 
-            <div className="welcome-grid">
-              <div className="welcome-step">
-                <div className="welcome-step-title">{t(lang, 'step1Title')}</div>
-                <div className="welcome-step-desc">{t(lang, 'step1Desc')}</div>
-              </div>
-              <div className="welcome-step">
-                <div className="welcome-step-title">{t(lang, 'step2Title')}</div>
-                <div className="welcome-step-desc">{t(lang, 'step2Desc')}</div>
-              </div>
-              <div className="welcome-step">
-                <div className="welcome-step-title">{t(lang, 'step3Title')}</div>
-                <div className="welcome-step-desc">{t(lang, 'step3Desc')}</div>
-              </div>
-            </div>
             {missingProviderNames.length > 0 && (
               <div className="welcome-alert">
                 <span>
                   {lang === 'en-US'
-                    ? `Current tier needs API key(s) for: ${missingProviderNames.join(', ')}. Paste your OpenLux keys once to unlock both ¥0.2 & ¥0.5 modes.`
-                    : `当前档位尚需填入 API Key：${missingProviderNames.join('、')}。在设置页粘贴 OpenLux 的 3 个低价分组 Key 后即可直接开跑。`}
+                    ? `Paste your 3 OpenLux API keys (${missingProviderNames.join(', ')}) once to activate both ¥0.2 & ¥0.5 modes.`
+                    : `尚需填入 API Key：${missingProviderNames.join('、')}。在设置页粘贴 OpenLux 3 个低价分组 Key 后，两档直接可用。`}
                 </span>
                 <button className="btn btn-sm btn-primary" onClick={onOpenProviders}>
                   <KeyRound size={12} /> {t(lang, 'goConfigureApi')}
@@ -664,12 +603,11 @@ export const WorkspaceView: React.FC<WorkspaceViewProps> = ({
       {/* Bottom Fixed Composer Dock */}
       <div className="composer-dock">
         <div className="composer-inner">
-          {/* One-Click 0.2 / 0.5 Decision Tier Switcher */}
+          {/* Ultra-Clean 2-Option Switcher (0.2 Daily / 0.5 Major) */}
           <div className="mode-switcher-bar">
             <div className="mode-pill-group">
-              <span className="roster-label">{t(lang, 'modeLabel')}:</span>
               {tierPresets.map((tier) => {
-                const active = activeTierId === tier.id;
+                const active = activeTier.id === tier.id;
                 const isMajor = tier.id === 'major_05';
                 return (
                   <button
@@ -680,75 +618,16 @@ export const WorkspaceView: React.FC<WorkspaceViewProps> = ({
                     title={lang === 'en-US' ? tier.taglineEn : tier.tagline}
                     onClick={() => handleSelectTier(tier)}
                   >
-                    {isMajor ? <Crown size={12} /> : <Zap size={12} />}
+                    {isMajor ? <Crown size={13} /> : <Zap size={13} />}
                     <span>{lang === 'en-US' ? tier.nameEn : tier.name}</span>
-                    <span className="mode-pill-price">
-                      {lang === 'en-US' ? tier.priceBadgeEn : tier.priceBadge}
-                    </span>
                   </button>
                 );
               })}
-              {activeTierId === 'custom' && (
-                <span className="mode-custom-chip">{t(lang, 'modeCustom')}</span>
-              )}
-            </div>
-
-            <div className="mode-summary-right">
               <span className="mode-summary-text">
-                {selectedParticipants.map((id) => agentsById[id]?.name).filter(Boolean).join(' + ')}
-                {selectedJudgeId && agentsById[selectedJudgeId]
-                  ? ` → ${t(lang, 'judgeLabel')}: ${agentsById[selectedJudgeId].name}`
-                  : ''}
+                {lang === 'en-US' ? activeTier.taglineEn : activeTier.tagline}
               </span>
-              {missingProviderNames.length > 0 && (
-                <button
-                  type="button"
-                  className="btn btn-sm btn-secondary mode-key-btn"
-                  onClick={onOpenProviders}
-                >
-                  <KeyRound size={11} />
-                  {lang === 'en-US'
-                    ? `${missingProviderNames.length} key(s) needed`
-                    : `待填 ${missingProviderNames.length} 个 Key`}
-                </button>
-              )}
-            </div>
-          </div>
-
-          <div className="composer-controls">
-            {/* Dynamic N-AI Roster Selector */}
-            <div className="roster-bar">
-              <span className="roster-label">
-                {t(lang, 'advisorsLabel')} ({selectedParticipants.length}):
-              </span>
-              {agents.map((a) => {
-                const selected = selectedParticipants.includes(a.id);
-                const ready = isAgentReady(a);
-                return (
-                  <button
-                    key={a.id}
-                    type="button"
-                    disabled={running}
-                    className={`advisor-toggle ${selected ? 'selected' : ''} ${!ready ? 'disabled-key' : ''}`}
-                    title={ready ? `${a.name} (${a.model})` : `${a.name} — 尚未填写 API Key`}
-                    onClick={() => toggleParticipant(a.id)}
-                  >
-                    <span className="agent-dot" style={{ background: a.color, width: 8, height: 8 }} />
-                    <span>{a.name}</span>
-                  </button>
-                );
-              })}
-              <button
-                type="button"
-                className="btn btn-sm btn-ghost"
-                disabled={running}
-                onClick={onOpenAdvisors}
-              >
-                {t(lang, 'addAdvisorQuick')}
-              </button>
             </div>
 
-            {/* Playbook, Rounds, Judge, Web Search */}
             <div className="composer-selects">
               <select
                 className="compact-select"
@@ -778,21 +657,6 @@ export const WorkspaceView: React.FC<WorkspaceViewProps> = ({
                 ))}
               </select>
 
-              <select
-                className="compact-select"
-                disabled={running}
-                value={selectedJudgeId || ''}
-                onChange={(e) => handleJudgeChange(e.target.value)}
-                title={t(lang, 'judgeLabel')}
-              >
-                <option value="">{t(lang, 'noJudge')}</option>
-                {agents.map((a) => (
-                  <option key={a.id} value={a.id}>
-                    {t(lang, 'judgeLabel')}: {a.name}
-                  </option>
-                ))}
-              </select>
-
               <button
                 type="button"
                 disabled={running}
@@ -801,6 +665,19 @@ export const WorkspaceView: React.FC<WorkspaceViewProps> = ({
               >
                 <Globe size={13} /> {t(lang, 'webSearch')}
               </button>
+
+              {missingProviderNames.length > 0 && (
+                <button
+                  type="button"
+                  className="btn btn-sm btn-secondary mode-key-btn"
+                  onClick={onOpenProviders}
+                >
+                  <KeyRound size={11} />
+                  {lang === 'en-US'
+                    ? `${missingProviderNames.length} key(s) needed`
+                    : `待填 ${missingProviderNames.length} 个 Key`}
+                </button>
+              )}
 
               {activeSession && !running && (
                 <button type="button" className="btn btn-sm btn-ghost" onClick={onNewTopic}>

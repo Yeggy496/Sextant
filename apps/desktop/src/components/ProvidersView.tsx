@@ -129,8 +129,8 @@ export const ProvidersView: React.FC<ProvidersViewProps> = ({
                 <Layers size={15} />
                 <strong>
                   {lang === 'en-US'
-                    ? '¥0.2 / ¥0.5 Dual-Tier Quick Setup (OpenLux · openlux.ai)'
-                    : '¥0.2 标准档 / ¥0.5 重大决策档 · OpenLux 三巨头 API 接入清单'}
+                    ? '¥0.2 Daily / ¥0.5 Major · OpenLux 3-Model Setup'
+                    : '0.2 档（日常）/ 0.5 档（重大）· OpenLux 接入清单'}
                 </strong>
               </div>
               <div className="field-hint" style={{ marginTop: 4 }}>

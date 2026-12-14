@@ -262,29 +262,16 @@ export function loadSettings(agents: AgentMember[]): AppSettings {
   };
 
   const saved = readJsonFile<Partial<AppSettings>>('settings.json', {});
-  const validSavedParticipants = (saved.selectedParticipantIds || []).filter((id) => agentIdSet.has(id));
-  const validSavedJudge =
-    saved.selectedJudgeAgentId && agentIdSet.has(saved.selectedJudgeAgentId)
-      ? saved.selectedJudgeAgentId
-      : null;
-
-  // Validate saved tierPresets against currently available agents; if they point to stale/legacy IDs, refresh to OpenLux presets
-  const savedPresetsValid =
-    Array.isArray(saved.tierPresets) &&
-    saved.tierPresets.length > 0 &&
-    saved.tierPresets.every((tp) => tp.participantIds.every((id) => agentIdSet.has(id)));
+  const activeMode = saved.activeModeId === 'major_05' ? 'major_05' : 'standard_02';
+  const activeTier = bundle.tierPresets.find((tp) => tp.id === activeMode) || standardTier;
 
   return {
     ...defaults,
     ...saved,
-    selectedParticipantIds:
-      validSavedParticipants.length > 0 ? validSavedParticipants : defaults.selectedParticipantIds,
-    selectedJudgeAgentId:
-      saved.selectedJudgeAgentId === null
-        ? null
-        : validSavedJudge || defaults.selectedJudgeAgentId,
-    tierPresets: savedPresetsValid ? saved.tierPresets : defaults.tierPresets,
-    activeModeId: saved.activeModeId || defaults.activeModeId,
+    activeModeId: activeMode,
+    tierPresets: bundle.tierPresets,
+    selectedParticipantIds: hasTierAgents ? [...activeTier.participantIds] : defaults.selectedParticipantIds,
+    selectedJudgeAgentId: hasTierAgents ? activeTier.judgeAgentId : defaults.selectedJudgeAgentId,
     searchConfig: {
       ...defaults.searchConfig,
       ...(saved.searchConfig || {}),
